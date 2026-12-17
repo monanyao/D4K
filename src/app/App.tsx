@@ -259,13 +259,14 @@ export function App() {
             <SettingsMenu />
           </div>
         </div>
+        <div className="info">
         <div className="deckrow">
           <DeckPile ref={deckRef} remaining={remaining} />
           {result && (
             <div className="result">
-              <p className="verdict">{headline(session.hands, session.round)}</p>
+              <p className="verdict" title={headline(session.hands, session.round)}>{headline(session.hands, session.round)}</p>
               {session.players > 1 && (
-                <p className="details">{result.details.map((d, p) => t('result.line', { n: fmt(p + 1), detail: d })).join(' · ')}</p>
+                <p className="details" title={result.details.map((d, p) => t('result.line', { n: fmt(p + 1), detail: d })).join(' · ')}>{result.details.map((d, p) => t('result.line', { n: fmt(p + 1), detail: d })).join(' · ')}</p>
               )}
             </div>
           )}
@@ -274,6 +275,7 @@ export function App() {
           <p className="hint-line">{allDrawn ? t('hand.hint') : t('play.hintDraw')}</p>
           {canNext && <button type="button" className="btn primary next" onClick={goNext}>{t('round.next')}</button>}
           {allDrawn && !canNext && <p className="hint-line">{t('round.noMore')}</p>}
+        </div>
         </div>
         <div className="arena">
           {(['left', 'right'] as const).map((side) => {

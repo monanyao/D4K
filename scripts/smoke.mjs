@@ -283,6 +283,21 @@ async function run(browser, url, label, { network }) {
 }
 
 const browser = await launch();
+if (process.env.SMOKE_WIDE_FONT) {
+  // Simulates the wider fallback fonts of CI machines (Verdana ~ DejaVu Sans) to catch layouts that only fit with narrow fonts.
+  const original = browser.newContext.bind(browser);
+  browser.newContext = async (opts) => {
+    const ctx = await original(opts);
+    await ctx.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const st = document.createElement('style');
+        st.textContent = ':root{--font: Verdana, "DejaVu Sans", sans-serif !important} body,button{font-family: Verdana, "DejaVu Sans", sans-serif !important}';
+        document.head.appendChild(st);
+      });
+    });
+    return ctx;
+  };
+}
 await run(browser, pathToFileURL(indexPath).href, 'file://', { network: false });
 
 const html = readFileSync(indexPath);
