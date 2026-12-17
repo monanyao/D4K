@@ -54,4 +54,12 @@ export const nb: Catalog = {
   'rule.pk.card.desc': 'Det sterkeste Pokémon-kortet vinner',
   'rule.pk.hand.desc': 'Høyeste samlede poengsum vinner',
   'card.level': 'Nivå',
+  'cards.open': 'Alle kort',
+  'cards.title': 'Alle Pokémon-kort',
+  'cards.back': 'Tilbake til spillet',
+  'cards.prev': 'Forrige kort',
+  'cards.next': 'Neste kort',
+  'cards.counter': '{n} / {total}',
+  'cards.hint': 'Sveip for å se alle kortene',
+  'zoom.hint': 'Trykk på kortet for å legge det tilbake i hånden',
 };

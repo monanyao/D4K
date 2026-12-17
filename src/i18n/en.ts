@@ -52,6 +52,14 @@ export const en = {
   'rule.pk.card.desc': 'The strongest Pokémon card wins',
   'rule.pk.hand.desc': 'The highest total score wins',
   'card.level': 'Lv',
+  'cards.open': 'All cards',
+  'cards.title': 'All Pokémon cards',
+  'cards.back': 'Back to game',
+  'cards.prev': 'Previous card',
+  'cards.next': 'Next card',
+  'cards.counter': '{n} / {total}',
+  'cards.hint': 'Swipe to see all the cards',
+  'zoom.hint': 'Tap the card to put it back in your hand',
 } as const;
 
 export type Catalog = Record<keyof typeof en, string>;

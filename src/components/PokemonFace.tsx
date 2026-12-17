@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { Card } from '../core/types';
 import { useI18n } from '../i18n';
+import { levelStats, statAtLevel } from '../modes/pokemon/stats';
 import { pokemonName, statLabels, totalLabel, TYPE_COLORS, typeName } from '../modes/pokemon/i18n';
 
 const NAVY = '#1b2a6b';
@@ -11,8 +12,10 @@ export function PokemonFace({ card, level }: { card: Card; level: number }) {
   const { locale, fmt } = useI18n();
   const uid = useId().replace(/:/g, '');
   const types = (card.data?.types ?? []) as string[];
-  const stats = (card.data?.stats ?? []) as number[];
-  const total = Number(card.data?.total ?? 0);
+  const stats = levelStats(card, level); // the official stat formula at this level
+  const prev = level > 1 ? levelStats(card, level - 1) : null; // growth is shown against the previous level
+  const total = stats.reduce((a, b) => a + b, 0);
+  const totalGain = prev ? total - prev.reduce((a, b) => a + b, 0) : 0;
   const tint = TYPE_COLORS[types[0]]?.bg ?? '#aaaa99';
   const labels = statLabels(locale);
   const name = pokemonName(card, locale);
@@ -39,6 +42,7 @@ export function PokemonFace({ card, level }: { card: Card; level: number }) {
       {/* name and total */}
       <text x="70" y="33" fontFamily="var(--font)" fontWeight="800" fontSize={name.length > 10 ? 16 : 20} fill={NAVY}>{name}</text>
       <text x="70" y="52" fontFamily="var(--font)" fontWeight="700" fontSize="12" fill="#333f80">{`${totalLabel(locale)} ${fmt(total)}`}</text>
+      {totalGain > 0 && <text x="150" y="52" fontFamily="var(--font)" fontWeight="900" fontSize="12" fill="#0a8a3a" className="pk-gain">{`▲ +${fmt(totalGain)}`}</text>}
       {/* picture frame */}
       <rect x="20" y="70" width="210" height="130" rx="10" fill={`url(#${uid}a)`} stroke="#3b4cca" strokeWidth="2.5" />
       <g clipPath={`url(#${uid}c)`}>
@@ -57,14 +61,23 @@ export function PokemonFace({ card, level }: { card: Card; level: number }) {
         );
       })}
       {/* base stats */}
-      {stats.map((v, i) => (
-        <g key={i} transform={`translate(0 ${240 + i * 16})`}>
-          <text x="24" y="9" fontFamily="var(--font)" fontWeight="700" fontSize="10.5" fill={NAVY}>{labels[i]}</text>
-          <text x="82" y="9" textAnchor="end" fontFamily="var(--font)" fontWeight="800" fontSize="10.5" fill={NAVY}>{fmt(v)}</text>
-          <rect x="90" y="1.5" width="138" height="8.5" rx="4.25" fill="#dfe6ff" stroke={NAVY} strokeWidth="1.2" />
-          <rect x="90" y="1.5" width={Math.max(4, Math.min(138, (v / 160) * 138))} height="8.5" rx="4.25" fill="#3b4cca" />
-        </g>
-      ))}
+      {stats.map((v, i) => {
+        const gain = prev ? v - prev[i] : 0;
+        const ceil = statAtLevel(160, level, i === 0); // bars are scaled to a 160-base stat at this level
+        const w = (x: number) => Math.max(0, Math.min(1, x / ceil)) * 122;
+        const oldW = prev ? w(prev[i]) : w(v);
+        const newW = Math.max(w(v), oldW + (gain > 0 ? 3 : 0));
+        return (
+          <g key={i} transform={`translate(0 ${240 + i * 16})`}>
+            <text x="24" y="9" fontFamily="var(--font)" fontWeight="700" fontSize="10.5" fill={NAVY}>{labels[i]}</text>
+            <text x="68" y="9" textAnchor="end" fontFamily="var(--font)" fontWeight="800" fontSize="10.5" fill={gain > 0 ? '#0a7a34' : NAVY}>{fmt(v)}</text>
+            {gain > 0 && <text x="71" y="9" fontFamily="var(--font)" fontWeight="900" fontSize="8.5" fill="#0a8a3a" className="pk-gain">{`+${fmt(gain)}`}</text>}
+            <rect x="104" y="1.5" width="124" height="8.5" rx="4.25" fill="#dfe6ff" stroke={NAVY} strokeWidth="1.2" />
+            <rect x="105" y="2.5" width={Math.max(3, oldW)} height="6.5" rx="3.25" fill="#3b4cca" />
+            {gain > 0 && <rect className="pk-grow" x={105 + Math.max(3, oldW)} y="2.5" width={Math.max(2, newW - oldW)} height="6.5" rx="3.25" fill="#2fd16a" stroke="#0a8a3a" strokeWidth="0.8" />}
+          </g>
+        );
+      })}
       {/* shining level badge: the level is the round number */}
       <g className="pk-level" aria-label={`${level}`}>
         <g transform="translate(38 38)">

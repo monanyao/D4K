@@ -1,13 +1,14 @@
 import type { Card, Locale } from '../../core/types';
 import { POKEMON } from './data.generated';
+import { cardScore } from './stats';
 
 const byId = new Map(POKEMON.map((p) => [p.id, p]));
 
 export const pokemonName = (card: Card, locale: Locale): string => byId.get(card.id)?.name[locale] ?? card.id;
 
 /** "Pikachu, total 320" style label used for screen readers and captions. */
-export function pokemonCardLabel(card: Card, locale: Locale): string {
-  const total = Number(card.data?.total ?? 0);
+export function pokemonCardLabel(card: Card, locale: Locale, round = 0): string {
+  const total = cardScore(card, round);
   return `${pokemonName(card, locale)} · ${new Intl.NumberFormat(locale).format(total)}`;
 }
 

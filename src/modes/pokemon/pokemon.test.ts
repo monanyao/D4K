@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createSession, maxPerPlayer } from '../../core/session';
 import { getMode, listModes } from '../registry';
 import { createPokemonDeck } from './deck';
-import { cardScore, evaluatePokemon } from './rules';
+import { evaluatePokemon } from './rules';
+import { cardScore, levelStats, statAtLevel } from './stats';
 import { pokemonCardLabel, TYPE_COLORS } from './i18n';
 import { POKEMON } from './data.generated';
 import { POKEMON_IMAGES } from './images.generated';
@@ -39,7 +40,7 @@ describe('Pokémon mode', () => {
     expect(pika.stats).toEqual([35, 55, 40, 50, 50, 90]);
     expect(pika.types).toEqual(['Electric']);
     expect(POKEMON.find((p) => p.name.en === 'Charizard')!.types).toEqual(['Fire', 'Flying']);
-    expect(pokemonCardLabel(byName('Pikachu'), 'en')).toBe('Pikachu · 320');
+    expect(pokemonCardLabel(byName('Pikachu'), 'en')).toBe(`Pikachu · ${cardScore(byName('Pikachu'))}`);
   });
 
   it('Biggest card: highest base-stat total wins, equal totals are a match; Biggest hand sums totals', () => {
@@ -47,18 +48,41 @@ describe('Pokémon mode', () => {
     const r = evaluatePokemon('card', [[p, g], [a]], 'en');
     expect(r.winners).toEqual([1]);
     expect(r.winning).toEqual([[], [0]]);
-    expect(r.details[0]).toBe('Gengar (500 pts)');
+    expect(r.details[0]).toBe(`Gengar (${cardScore(g)} pts)`);
     expect(evaluatePokemon('card', [[g], [g]], 'en').winners).toEqual([0, 1]);
     const h = evaluatePokemon('hand', [[p, g], [a]], 'en');
-    expect(cardScore(p) + cardScore(g)).toBe(820);
-    expect(h.winners).toEqual([0]); // 820 > 720
+    expect(cardScore(p) + cardScore(g)).toBeGreaterThan(cardScore(a));
+    expect(h.winners).toEqual([0]);
     expect(h.winning).toEqual([[0, 1], []]);
-    expect(h.details).toEqual(['820 pts', '720 pts']);
+    expect(h.details).toEqual([`${cardScore(p) + cardScore(g)} pts`, `${cardScore(a)} pts`]);
   });
 
   it('deals 100 distinct cards; every call returns a fresh array', () => {
     const s = createSession(getMode, 'pokemon', 4, 25);
     expect(new Set(s.hands.flat().map((c) => c.id)).size).toBe(100);
     expect(createPokemonDeck()).not.toBe(createPokemonDeck());
+  });
+
+  it('stats follow the official formula and grow with the round (level = round + 1)', () => {
+    // Pikachu base HP 35 at level 50 with IV 31, EV 0: floor((70+31)*50/100) + 50 + 10 = 110
+    expect(statAtLevel(35, 50, true)).toBe(110);
+    // Pikachu base Speed 90 at level 50: floor((180+31)*50/100) + 5 = 110
+    expect(statAtLevel(90, 50, false)).toBe(110);
+    const p = byName('Pikachu');
+    for (let level = 1; level < 30; level++) {
+      const a = levelStats(p, level), b = levelStats(p, level + 1);
+      b.forEach((v, i) => expect(v).toBeGreaterThan(a[i])); // every stat grows with each round
+    }
+    expect(cardScore(p, 4)).toBeGreaterThan(cardScore(p, 3));
+    expect(cardScore(p, 0)).toBe(levelStats(p, 1).reduce((x, y) => x + y, 0));
+  });
+
+  it('a later round is scored with the grown stats', () => {
+    const g = byName('Gengar'), a = byName('Arceus');
+    const r0 = evaluatePokemon('hand', [[g], [a]], 'en', 0);
+    const r9 = evaluatePokemon('hand', [[g], [a]], 'en', 9);
+    expect(r9.details[0]).toBe(`${cardScore(g, 9)} pts`);
+    expect(cardScore(g, 9)).toBeGreaterThan(cardScore(g, 0));
+    expect(r0.winners).toEqual([1]);
   });
 });

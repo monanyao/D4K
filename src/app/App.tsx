@@ -7,6 +7,8 @@ import { Gauge } from '../components/Gauge';
 import { Bolt, Star } from '../components/Decor';
 import { CardStyleContext } from '../components/cardContext';
 import { Gear } from '../components/Gear';
+import { CardBrowser } from '../components/CardBrowser';
+import { CardZoom } from '../components/CardZoom';
 import { Hand } from '../components/Hand';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { NumberReel } from '../components/NumberReel';
@@ -39,6 +41,8 @@ export function App() {
   const [flight, setFlight] = useState<FlightState | null>(null);
   const [focus, setFocus] = useState<number[][]>([]); // per player: indexes of the cards popped out of that hand
   const [confirming, setConfirming] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
+  const [zoom, setZoom] = useState<{ p: number; i: number } | null>(null); // Pokémon: a popped card shown enlarged
   const [announce, setAnnounce] = useState('');
   const deckRef = useRef<HTMLDivElement>(null);
   const badges = useRef<Array<HTMLButtonElement | null>>([]);
@@ -61,6 +65,7 @@ export function App() {
     setLanded(0);
     setFlight(null);
     setFocus([]);
+    setZoom(null);
     setAnnounce('');
   };
   const start = () => {
@@ -88,8 +93,8 @@ export function App() {
 
   const listFmt = useMemo(() => new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }), [locale]);
   const headline = useCallback(
-    (hands: Session['hands']): string => {
-      const r = mode.evaluate(ruleId, hands, locale);
+    (hands: Session['hands'], round: number): string => {
+      const r = mode.evaluate(ruleId, hands, locale, round);
       if (hands.length === 1) return t('result.single', { detail: r.details[0] });
       const names = r.winners.map((p) => t('player.name', { n: fmt(p + 1) }));
       return r.winners.length === 1 ? t('result.wins', { player: names[0] }) : t('result.match', { players: listFmt.format(names) });
@@ -105,18 +110,18 @@ export function App() {
       const name = t('player.name', { n: fmt(p + 1) });
       const cards = tn('dial', session?.perPlayer ?? 0);
       let msg = t('play.drew', { player: name, cards });
-      if (next.every(Boolean)) msg += ` ${headline(session!.hands)} ${t('play.allDrawn')}`; // hands appear next to every player icon
+      if (next.every(Boolean)) msg += ` ${headline(session!.hands, session!.round)} ${t('play.allDrawn')}`; // hands appear next to every player icon
       setAnnounce(msg);
     },
     [t, tn, fmt, session, drawn, headline],
   );
 
   const allDrawn = drawn.length > 0 && drawn.every(Boolean);
-  const result = allDrawn && session ? mode.evaluate(ruleId, session.hands, locale) : null;
+  const result = allDrawn && session ? mode.evaluate(ruleId, session.hands, locale, session.round) : null;
   // With a winner, the winning cards (Poker / Biggest card) or the whole winning hand (Biggest hand) pop out by themselves.
   useEffect(() => {
     if (!allDrawn || !session || session.players < 2) return;
-    const winning = mode.evaluate(ruleId, session.hands, 'en').winning;
+    const winning = mode.evaluate(ruleId, session.hands, 'en', session.round).winning;
     if (!canAnimate()) {
       setFocus(winning);
       return;
@@ -133,6 +138,7 @@ export function App() {
     setLanded(0);
     setFlight(null);
     setFocus([]);
+    setZoom(null);
     setAnnounce(t('round.started', { n: fmt(s.round + 1) }));
   };
 
@@ -149,13 +155,17 @@ export function App() {
   };
 
   const toggle = (p: number, i: number) => {
+    if (modeId === 'pokemon' && (focus[p] ?? []).includes(i)) {
+      setZoom({ p, i }); // a popped Pokémon card: touching it again enlarges it
+      return;
+    }
     const next = toggleFocus(focus[p] ?? [], i);
     setFocus((f) => {
       const c = f.slice();
       c[p] = next;
       return c;
     });
-    const label = mode.cardLabel(session!.hands[p][i], locale);
+    const label = mode.cardLabel(session!.hands[p][i], locale, session!.round);
     setAnnounce(t(next.includes(i) ? 'hand.picked' : 'hand.putBack', { label }));
   };
 
@@ -171,7 +181,17 @@ export function App() {
               </button>
             ))}
           </div>
-          <SettingsMenu />
+          <div className="tools">
+            {modeId === 'pokemon' && (
+              <button type="button" className="btn round cards-btn" aria-label={t('cards.open')} title={t('cards.open')} onClick={() => setBrowsing(true)}>
+                <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false">
+                  <rect x="6" y="14" width="30" height="42" rx="4" transform="rotate(-12 21 35)" fill="#fff6cf" stroke="currentColor" strokeWidth="4" />
+                  <rect x="26" y="10" width="30" height="42" rx="4" transform="rotate(10 41 31)" fill="#ffcb05" stroke="currentColor" strokeWidth="4" />
+                </svg>
+              </button>
+            )}
+            <SettingsMenu />
+          </div>
         </div>
         <header className="brand">
           <div className="plaque">
@@ -227,13 +247,23 @@ export function App() {
             <button type="button" className="btn" onClick={home}>{t('action.home')}</button>
             <button type="button" className="btn" onClick={() => setConfirming(true)}>{t('action.restart')}</button>
           </div>
-          <SettingsMenu />
+          <div className="tools">
+            {modeId === 'pokemon' && (
+              <button type="button" className="btn round cards-btn" aria-label={t('cards.open')} title={t('cards.open')} onClick={() => setBrowsing(true)}>
+                <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false">
+                  <rect x="6" y="14" width="30" height="42" rx="4" transform="rotate(-12 21 35)" fill="#fff6cf" stroke="currentColor" strokeWidth="4" />
+                  <rect x="26" y="10" width="30" height="42" rx="4" transform="rotate(10 41 31)" fill="#ffcb05" stroke="currentColor" strokeWidth="4" />
+                </svg>
+              </button>
+            )}
+            <SettingsMenu />
+          </div>
         </div>
         <div className="deckrow">
           <DeckPile ref={deckRef} remaining={remaining} />
           {result && (
             <div className="result">
-              <p className="verdict">{headline(session.hands)}</p>
+              <p className="verdict">{headline(session.hands, session.round)}</p>
               {session.players > 1 && (
                 <p className="details">{result.details.map((d, p) => t('result.line', { n: fmt(p + 1), detail: d })).join(' · ')}</p>
               )}
@@ -269,10 +299,10 @@ export function App() {
                         <Hand
                           side={p % 2 === 0 ? 'left' : 'right'}
                           cards={session.hands[p]}
-                          labels={session.hands[p].map((c) => mode.cardLabel(c, locale))}
+                          labels={session.hands[p].map((c) => mode.cardLabel(c, locale, session.round))}
                           label={t('player.name', { n: fmt(p + 1) })}
                           focus={focus[p] ?? []}
-                          caption={(focus[p] ?? []).length === 1 ? mode.cardLabel(session.hands[p][focus[p][0]], locale) : result?.details[p] ?? ''}
+                          caption={(focus[p] ?? []).length === 1 ? mode.cardLabel(session.hands[p][focus[p][0]], locale, session.round) : result?.details[p] ?? ''}
                           onToggle={(i) => toggle(p, i)}
                           onClear={() => setFocus((f) => f.map((x, k) => (k === p ? [] : x)))}
                           getOrigin={() => badges.current[p]?.getBoundingClientRect() ?? null}
@@ -296,6 +326,18 @@ export function App() {
             onDone={() => commitDraw(flight.player)}
           />
         )}
+        {zoom && session.hands[zoom.p]?.[zoom.i] && (
+          <CardZoom
+            card={session.hands[zoom.p][zoom.i]}
+            label={mode.cardLabel(session.hands[zoom.p][zoom.i], locale, session.round)}
+            onClose={() => {
+              const { p, i } = zoom;
+              setFocus((f) => f.map((x, k) => (k === p ? x.filter((j) => j !== i) : x)));
+              setZoom(null);
+              setAnnounce(t('hand.putBack', { label: mode.cardLabel(session.hands[p][i], locale, session.round) }));
+            }}
+          />
+        )}
         {confirming && (
           <ConfirmDialog
             message={t('confirm.restart')}
@@ -312,11 +354,16 @@ export function App() {
     );
   }
 
+  const browser = browsing && (
+    <CardBrowser cards={mode.createDeck()} labelOf={(c) => mode.cardLabel(c, locale, session?.round ?? 0)} onClose={() => setBrowsing(false)} />
+  );
+
   return (
     <CardStyleContext.Provider value={{ modeId, level: (session?.round ?? 0) + 1 }}>
       <Background />
       <div className="shell">
         {body}
+        {browser}
         <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
       </div>
     </CardStyleContext.Provider>

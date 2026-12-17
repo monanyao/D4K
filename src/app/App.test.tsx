@@ -9,7 +9,11 @@ const setup = (locale: 'en' | 'zh-CN' | 'nb' = 'en') =>
 
 /** The winners' cards pop out by themselves; put them all back so a test starts from a calm table. */
 const putAllBack = async (user: ReturnType<typeof userEvent.setup>) => {
-  for (const el of Array.from(document.querySelectorAll<HTMLElement>('.hcard[aria-pressed="true"]'))) await user.click(el);
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('.hcard[aria-pressed="true"]'))) {
+    await user.click(el);
+    const big = screen.queryByRole('dialog'); // Pokémon: a popped card first enlarges; touching it puts it back
+    if (big) await user.click(within(big).getByRole('button'));
+  }
 };
 
 const status = () => screen.getAllByRole('status').map((e) => e.textContent).join(' ');
@@ -293,13 +297,54 @@ describe('App flow', () => {
     expect(document.querySelector('.verdict')?.textContent).toMatch(/wins!|It's a match/);
     const level = () => Array.from(document.querySelectorAll('.pk-level text')).map((t) => t.textContent);
     expect(level().filter((t) => t === '1').length).toBeGreaterThanOrEqual(10);
+    expect(document.querySelectorAll('.pk-grow')).toHaveLength(0); // level 1: nothing to compare with
     await user.click(screen.getByRole('button', { name: 'Next round' }));
     await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
     await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
     expect(level().filter((t) => t === '2').length).toBeGreaterThanOrEqual(10);
+    expect(document.querySelectorAll('.pk-grow').length).toBeGreaterThan(10); // stats grew since level 1: highlighted on the cards
     await user.click(screen.getByRole('button', { name: 'Home' }));
     await user.click(screen.getByRole('button', { name: 'Classic' }));
     expect(document.documentElement.dataset.mode).toBe('classic');
     expect(screen.getAllByRole('radio')).toHaveLength(3);
+  });
+
+  it('Pokémon mode: popped card enlarges when touched again; touching the big card puts it back in the hand', async () => {
+    const user = userEvent.setup();
+    setup();
+    expect(screen.queryByRole('button', { name: 'All cards' })).toBeNull(); // Classic has no card browser
+    await user.click(screen.getByRole('button', { name: 'Pokémon' }));
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
+    await putAllBack(user);
+    const card = document.querySelectorAll<HTMLElement>('.hcard')[2];
+    await user.click(card); // pops out
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(card); // popped: enlarge
+    const big = screen.getByRole('dialog');
+    expect(big.querySelector('svg')).not.toBeNull();
+    expect(card).toHaveAttribute('aria-pressed', 'true'); // still popped underneath
+    await user.click(within(big).getByRole('button'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(card).toHaveAttribute('aria-pressed', 'false'); // back in the hand, not popped
+  });
+
+  it('Pokémon mode: the all-cards browser shows 100 cards you can swipe/step through', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole('button', { name: 'Pokémon' }));
+    await user.click(screen.getByRole('button', { name: 'All cards' }));
+    const dlg = screen.getByRole('dialog', { name: 'All Pokémon cards' });
+    expect(dlg.querySelectorAll('.card-slide')).toHaveLength(100);
+    expect(within(dlg).getByText('1 / 100')).toBeInTheDocument();
+    expect(dlg.querySelectorAll('.card-slide svg').length).toBeLessThanOrEqual(5); // only nearby cards are drawn
+    await user.click(within(dlg).getByRole('button', { name: 'Next card' }));
+    expect(within(dlg).getByText('2 / 100')).toBeInTheDocument();
+    await user.keyboard('{End}');
+    expect(within(dlg).getByText('100 / 100')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

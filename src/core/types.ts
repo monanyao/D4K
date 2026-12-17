@@ -27,7 +27,8 @@ export type GameMode = {
   nameKey: string;
   theme: Record<string, string>;
   createDeck(): Card[];
-  cardLabel(card: Card, locale: Locale): string;
+  /** `round` is the 0-based round (a mode may scale its cards with it). */
+  cardLabel(card: Card, locale: Locale, round?: number): string;
   /** Cards one player may take per draw. */
   minDraw: number;
   maxDraw: number;
@@ -36,7 +37,7 @@ export type GameMode = {
   /** Ways to decide a winner; the player picks one on the landing page. */
   rules: readonly RuleDef[];
   defaultRule: string;
-  evaluate(ruleId: string, hands: Card[][], locale: Locale): RoundResult;
+  evaluate(ruleId: string, hands: Card[][], locale: Locale, round?: number): RoundResult;
 };
 
 export type Session = {

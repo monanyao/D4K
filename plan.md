@@ -125,3 +125,5 @@ Card reveal style (flip vs. instant); face-card and Joker artwork sourcing; pers
 - [x] `modes/pokemon/`: 100-card deck (generated data + inlined WebP pictures), theme, i18n, two rules (Biggest card / Biggest hand by base-stat total), registry; `scripts/pokemon/generate.py`.
 - [x] Pokémon card face (type colour-code pills, stats, shining level = round number) and back; themed backdrop/reels/plaque via `html[data-mode]`; mode chip next to Classic.
 - [x] Tests (49) and smoke (4 × 25 cards on all viewports and languages). **Not pushed**: artwork rights — owner to decide.
+- [x] Level scaling: official stat formula per round, score = level stat total, growth highlighted (green +N, bar segment, ▲ total); 51 tests.
+- [x] All-cards swipe browser (cards button) and tap-again-to-enlarge / tap-to-return for popped Pokémon cards; 53 tests; smoke covers both.

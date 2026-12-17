@@ -54,4 +54,12 @@ export const zhCN: Catalog = {
   'rule.pk.card.desc': '最强的一张宝可梦卡获胜',
   'rule.pk.hand.desc': '总分最高的人获胜',
   'card.level': '等级',
+  'cards.open': '所有卡牌',
+  'cards.title': '全部宝可梦卡牌',
+  'cards.back': '返回游戏',
+  'cards.prev': '上一张',
+  'cards.next': '下一张',
+  'cards.counter': '{n} / {total}',
+  'cards.hint': '左右滑动查看所有卡牌',
+  'zoom.hint': '点一下卡牌，把它放回手牌',
 };

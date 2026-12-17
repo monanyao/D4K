@@ -234,6 +234,30 @@ async function run(browser, url, label, { network }) {
       if ((await p4.locator('.hcard').count()) !== 100) fail(`${label} pokemon ${loc} ${w}x${h}: expected 100 cards on screen`);
       if ((await p4.locator('.pk-level').count()) !== 100) fail(`${label} pokemon ${loc} ${w}x${h}: every card shows its level`);
       await layoutProblems(p4, `${label} pokemon 4 players x25 ${loc} ${w}x${h}`);
+      // a popped card enlarges when touched again and goes back into the hand when the big card is touched
+      const popIdx = await p4.evaluate(() => [...document.querySelectorAll('.hcard')].findIndex((e) => e.getAttribute('aria-pressed') === 'true'));
+      if (popIdx < 0) fail(`${label} pokemon ${loc} ${w}x${h}: no winning card popped`);
+      else if (await tapCard(p4, popIdx, `${label} pokemon ${loc} ${w}x${h}`, true)) {
+        await p4.waitForSelector('.zoom-card', { timeout: 3000 }).catch(() => fail(`${label} pokemon ${loc} ${w}x${h}: popped card did not enlarge`));
+        const box = await p4.locator('.zoom-card').boundingBox();
+        if (box && (box.x < -0.5 || box.y < -0.5 || box.x + box.width > w + 0.5 || box.y + box.height > h + 0.5)) fail(`${label} pokemon ${loc} ${w}x${h}: enlarged card does not fit the screen`);
+        if (box && box.height < h * 0.6) fail(`${label} pokemon ${loc} ${w}x${h}: enlarged card is too small (${box.height | 0}px)`);
+        await p4.locator('.zoom-card').click();
+        await p4.waitForTimeout(300);
+        if ((await p4.locator('.zoom-card').count()) !== 0) fail(`${label} pokemon ${loc} ${w}x${h}: enlarged card did not close`);
+        if ((await p4.locator('.hcard').nth(popIdx).getAttribute('aria-pressed')) !== 'false') fail(`${label} pokemon ${loc} ${w}x${h}: card should be back in the hand`);
+      }
+      // the all-cards browser
+      await p4.locator('.cards-btn').click();
+      await p4.waitForSelector('.card-slide');
+      if ((await p4.locator('.card-slide').count()) !== 100) fail(`${label} pokemon ${loc} ${w}x${h}: browser should hold 100 cards`);
+      await layoutProblems(p4, `${label} pokemon browser ${loc} ${w}x${h}`);
+      const first = await p4.locator('.browser-count').textContent();
+      await p4.locator('.browser-nav .btn').last().click();
+      await p4.waitForTimeout(700);
+      if ((await p4.locator('.browser-count').textContent()) === first) fail(`${label} pokemon ${loc} ${w}x${h}: browser did not move to the next card`);
+      await p4.locator('.cards-close').click();
+      if ((await p4.locator('.card-slide').count()) !== 0) fail(`${label} pokemon ${loc} ${w}x${h}: browser did not close`);
       if (errs.length) fail(`${label} pokemon ${loc} ${w}x${h}: ${errs.join('; ')}`);
       await c4.close();
     }

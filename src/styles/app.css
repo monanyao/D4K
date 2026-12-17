@@ -22,6 +22,9 @@ body { font-family: var(--font); color: var(--c-text); line-height: 1.35; backgr
 }
 .toprow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; min-height: 48px; position: relative; z-index: 3; }
 .settings { position: relative; flex: none; margin-left: auto; }
+.tools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+.tools .settings { margin-left: 0; }
+.cards-btn { width: 48px; height: 48px; display: grid; place-items: center; line-height: 0; color: var(--c-ink); }
 .gear-btn { width: 48px; height: 48px; display: grid; place-items: center; line-height: 0; }
 .gear-btn svg { display: block; }
 .panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; display: flex; flex-direction: column; gap: 8px; min-width: 230px; max-width: calc(100vw - 24px);
@@ -311,3 +314,24 @@ body { font-family: var(--font); color: var(--c-text); line-height: 1.35; backgr
 .pk-spin { animation: spin 7s linear infinite; transform-box: fill-box; transform-origin: center; }
 .pk-gloss { animation: pk-gloss 2.2s ease-in-out infinite; }
 @keyframes pk-gloss { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
+.pk-gain { animation: pk-gloss 1.6s ease-in-out infinite; }
+.pk-grow { animation: pk-gloss 1.6s ease-in-out infinite; }
+
+/* Card browser (swipe through all cards) and enlarged card */
+.overlay.browser { z-index: 40; background: #050a2cfa; padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); }
+.browser-box { width: min(480px, 100%); height: 100%; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.browser-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }
+.browser-head strong { font-family: var(--font); font-size: 1.1rem; color: #ffcb05; }
+.card-track { flex: 1 1 0; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.card-track::-webkit-scrollbar { display: none; }
+.card-slide { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; padding: 4px; min-height: 0; }
+.card-slide > svg { max-width: 100%; max-height: 100%; aspect-ratio: 5 / 7; filter: drop-shadow(0 6px 14px #000a); }
+.browser-nav { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; flex: none; }
+.browser-count { text-align: center; font-weight: 800; color: #fff; }
+.browser-hint { margin: 0; text-align: center; font-size: 0.85rem; color: #dfe6ff; flex: none; }
+.overlay.zoom { z-index: 45; flex-direction: column; gap: 8px; background: #050a2cfa; }
+.zoom-card { padding: 0; border: 0; background: none; cursor: pointer; width: min(94vw, calc((100dvh - 64px) * 5 / 7)); aspect-ratio: 5 / 7; border-radius: 18px; filter: drop-shadow(0 10px 24px #000c); animation: zoom-in 0.22s ease-out; }
+.zoom-card:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+.zoom-card svg { display: block; width: 100%; height: 100%; }
+.zoom-hint { margin: 0; flex: none; font-weight: 700; color: #dfe6ff; text-align: center; }
+@keyframes zoom-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
