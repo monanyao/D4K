@@ -9,6 +9,8 @@ type Props = {
   cards: Card[];
   labels: string[];
   focus: number | null;
+  /** Accessible group name, e.g. "Player 1". */
+  label: string;
   onToggle: (i: number) => void;
   onClear: () => void;
   /** Where cards fly out from (the selected player's badge). */
@@ -17,8 +19,8 @@ type Props = {
 
 const FALLBACK = { w: 320, h: 400 };
 
-/** The dealt cards fanned like a hand (no hand drawn). Tap pops a card out to the focus area. */
-export function Hand({ cards, labels, focus, onToggle, onClear, getOrigin }: Props) {
+/** One player's cards fanned like a hand (no hand drawn). Tapping a card pops it out of the hand. */
+export function Hand({ cards, labels, label, focus, onToggle, onClear, getOrigin }: Props) {
   const { t } = useI18n();
   const table = useRef<HTMLDivElement>(null);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -79,17 +81,9 @@ export function Hand({ cards, labels, focus, onToggle, onClear, getOrigin }: Pro
   };
 
   return (
-    <div ref={table} className="table" role="group" aria-label={t('hand.label')} onKeyDown={onKeyDown}>
-      {focus === null ? (
-        <div
-          className="slot"
-          aria-hidden="true"
-          style={{ left: L.focus.cx - L.focus.w / 2, top: L.focus.cy - L.focus.h / 2, width: L.focus.w, height: L.focus.h }}
-        >
-          <span>{t('hand.hint')}</span>
-        </div>
-      ) : (
-        <div className="focus-caption" aria-hidden="true" style={{ top: L.captionY, left: L.focus.cx - L.focus.w, width: L.focus.w * 2 }}>
+    <div ref={table} className="table" role="group" aria-label={`${label} – ${t('hand.label')}`} onKeyDown={onKeyDown}>
+      {focus !== null && L.captionH > 0 && (
+        <div className="focus-caption" aria-hidden="true">
           {labels[focus]}
         </div>
       )}
@@ -104,7 +98,8 @@ export function Hand({ cards, labels, focus, onToggle, onClear, getOrigin }: Pro
           transform = `translate(${deck.cx - L.cardW / 2}px, ${deck.cy - L.cardH / 2}px) scale(${s})`;
           flip = 180;
         } else if (isFocus) {
-          transform = `translate(${L.focus.cx - L.cardW / 2}px, ${L.focus.cy - L.cardH / 2}px) scale(${L.focus.h / L.cardH})`;
+          const q = L.pop(i);
+          transform = `translate(${q.cx - L.cardW / 2}px, ${q.cy - L.cardH / 2}px) scale(${q.scale})`;
         } else {
           transform = `translate(${p.cx - L.cardW / 2}px, ${p.cy - L.cardH / 2}px) rotate(${p.angle}deg)`;
         }

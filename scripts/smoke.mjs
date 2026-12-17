@@ -96,29 +96,29 @@ async function run(browser, url, label, { network }) {
       await page.locator('.player').nth(1).click();
       await page.waitForTimeout(1900);
       if ((await left()) !== '44') fail(`${tag}: deck should show 44, got ${await left()}`);
-      await page.waitForSelector('.hcard'); // all drawn -> last drawer's hand shown automatically
-      await layoutProblems(page, `${tag} all drawn`);
-      await page.locator('.player').nth(0).click();
-      await page.waitForTimeout(300);
-      await page.waitForTimeout(1500);
-      if ((await page.locator('.hcard').count()) !== 5) fail(`${tag}: expected 5 cards in hand`);
-      const hand1 = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-      await layoutProblems(page, `${tag} hand`);
-      await tapCard(page, 1, tag);
+      await page.waitForSelector('.hcard'); // all drawn -> every player's hand appears next to their icon
+      await page.waitForTimeout(1600);
+      if ((await page.locator('.hcard').count()) !== 10) fail(`${tag}: expected 2 hands of 5`);
+      const all = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+      if (new Set(all).size !== 10) fail(`${tag}: players must hold different cards`);
+      const sameSeat = await page.evaluate(() => [...document.querySelectorAll('.seat')].every((seat) => seat.querySelector('.player') && seat.querySelectorAll('.hcard').length === 5));
+      if (!sameSeat) fail(`${tag}: each hand must sit in the same seat as its player icon`);
+      await layoutProblems(page, `${tag} hands`);
+      await tapCard(page, 1, tag); // player 1's hand
       await page.waitForTimeout(700);
-      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 1) fail(`${tag}: card not focused`);
-      await layoutProblems(page, `${tag} focused`);
-      await tapCard(page, 3, tag);
+      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 1) fail(`${tag}: card not popped out`);
+      await layoutProblems(page, `${tag} popped`);
+      await tapCard(page, 7, tag); // player 2's hand, independent
       await page.waitForTimeout(700);
-      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 1) fail(`${tag}: focus did not switch`);
+      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 2) fail(`${tag}: hands must pop cards independently`);
+      await tapCard(page, 3, tag); // switch inside hand 1
+      await page.waitForTimeout(700);
+      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 2) fail(`${tag}: pop did not switch within a hand`);
+      await layoutProblems(page, `${tag} two popped`);
       await tapCard(page, 3, tag);
-      await page.waitForTimeout(100);
-      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 0) fail(`${tag}: card not put back`);
-      await page.locator('.player').nth(1).click();
-      await page.waitForTimeout(1500);
-      const hand2 = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-      if (hand2.length !== 5 || hand2.some((n) => hand1.includes(n))) fail(`${tag}: players must hold different cards`);
-      await layoutProblems(page, `${tag} player 2 hand`);
+      await tapCard(page, 7, tag);
+      await page.waitForTimeout(150);
+      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 0) fail(`${tag}: cards not put back`);
       // restart dialog fits, then cancel via Escape
       await page.locator('.toprow .row .btn').last().click();
       await page.waitForSelector('[role=dialog]');
@@ -163,6 +163,23 @@ async function run(browser, url, label, { network }) {
     await p2.waitForTimeout(2200);
     await layoutProblems(p2, `${label} 54 cards ${w}x${h}`);
     await c2.close();
+  }
+  // four players with the maximum 13 cards each (52 cards on screen at once) must fit every viewport
+  for (const [w, h] of VIEWPORTS) {
+    const c3 = await browser.newContext({ locale: 'en-US', viewport: { width: w, height: h }, hasTouch: true });
+    const p3 = await c3.newPage();
+    await p3.goto(url);
+    await setReels(p3, 'End', 'End');
+    await p3.getByRole('button', { name: 'Start', exact: true }).click();
+    for (let i = 0; i < 4; i++) {
+      await p3.locator('.player').nth(i).click();
+      await p3.waitForTimeout(2100);
+    }
+    await p3.waitForSelector('.hcard');
+    await p3.waitForTimeout(2200);
+    if ((await p3.locator('.hcard').count()) !== 52) fail(`${label} 4x13 ${w}x${h}: expected 52 cards on screen`);
+    await layoutProblems(p3, `${label} 4 players x13 ${w}x${h}`);
+    await c3.close();
   }
   console.log(`  54-card hand: ${new Set(labels).size} unique labels; fits all viewports`);
 }

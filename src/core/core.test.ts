@@ -101,13 +101,13 @@ describe('mode isolation', () => {
 });
 
 describe('hand layout', () => {
-  const sizes: Array<[number, number]> = [[320, 230], [375, 330], [390, 450], [480, 300], [700, 300]];
-  it('keeps every card inside the table for every N and size', () => {
+  const sizes: Array<[number, number]> = [[100, 180], [110, 380], [150, 200], [180, 300], [300, 400], [600, 300]];
+  it('keeps every card and every popped-out card inside the hand rectangle for every N and size', () => {
     for (const [W, H] of sizes) {
       for (let n = 1; n <= 54; n++) {
         const L = computeLayout(W, H, n);
         expect(L.places).toHaveLength(n);
-        for (const p of L.places) {
+        L.places.forEach((p, i) => {
           const th = (Math.abs(p.angle) * Math.PI) / 180;
           const bw = L.cardW * Math.cos(th) + L.cardH * Math.sin(th);
           const bh = L.cardH * Math.cos(th) + L.cardW * Math.sin(th);
@@ -115,9 +115,14 @@ describe('hand layout', () => {
           expect(p.cx + bw / 2).toBeLessThanOrEqual(W + 1);
           expect(p.cy - bh / 2).toBeGreaterThanOrEqual(-1);
           expect(p.cy + bh / 2).toBeLessThanOrEqual(H + 1);
-        }
-        expect(L.focus.cx + L.focus.w / 2).toBeLessThanOrEqual(W + 1);
-        expect(L.focus.cy + L.focus.h / 2).toBeLessThanOrEqual(H + 1);
+          const q = L.pop(i);
+          expect(q.scale).toBeGreaterThanOrEqual(1);
+          expect(q.cx - (L.cardW * q.scale) / 2).toBeGreaterThanOrEqual(-1);
+          expect(q.cx + (L.cardW * q.scale) / 2).toBeLessThanOrEqual(W + 1);
+          expect(q.cy - (L.cardH * q.scale) / 2).toBeGreaterThanOrEqual(-1);
+          expect(q.cy + (L.cardH * q.scale) / 2).toBeLessThanOrEqual(H + 1);
+          expect(q.cy).toBeLessThanOrEqual(p.cy + 0.001); // pops up (or stays), never down
+        });
       }
     }
   });

@@ -7,10 +7,9 @@ const HATS = ['#b87333', '#2b7a73', '#8a3b6e', '#4d6a8c'];
 export const PlayerBadge = forwardRef<HTMLButtonElement, {
   index: number;
   drawn: number | null; // null = hasn't drawn yet, otherwise number of cards held
-  selected: boolean;
   busy: boolean;
   onClick: () => void;
-}>(function PlayerBadge({ index, drawn, selected, busy, onClick }, ref) {
+}>(function PlayerBadge({ index, drawn, busy, onClick }, ref) {
   const { t, tn, fmt } = useI18n();
   const name = t('player.name', { n: fmt(index + 1) });
   const status = drawn === null ? t('player.draw') : tn('dial', drawn);
@@ -19,8 +18,7 @@ export const PlayerBadge = forwardRef<HTMLButtonElement, {
     <button
       ref={ref}
       type="button"
-      className={`player${drawn === null ? ' todo' : ''}${selected ? ' selected' : ''}`}
-      aria-pressed={drawn === null ? undefined : selected}
+      className={`player${drawn === null ? ' todo' : ''}`}
       aria-label={`${name}: ${status}`}
       title={`${name}: ${status}`}
       disabled={busy}

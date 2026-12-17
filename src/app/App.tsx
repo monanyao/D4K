@@ -33,8 +33,7 @@ export function App() {
   const [drawn, setDrawn] = useState<boolean[]>([]);
   const [landed, setLanded] = useState(0);
   const [flight, setFlight] = useState<FlightState | null>(null);
-  const [viewing, setViewing] = useState<number | null>(null);
-  const [focus, setFocus] = useState<number | null>(null);
+  const [focus, setFocus] = useState<Array<number | null>>([]); // per player: index of the card popped out of that hand
   const [confirming, setConfirming] = useState(false);
   const [announce, setAnnounce] = useState('');
   const deckRef = useRef<HTMLDivElement>(null);
@@ -54,8 +53,7 @@ export function App() {
     setDrawn([]);
     setLanded(0);
     setFlight(null);
-    setViewing(null);
-    setFocus(null);
+    setFocus([]);
     setAnnounce('');
   };
   const start = () => {
@@ -89,12 +87,7 @@ export function App() {
       const name = t('player.name', { n: fmt(p + 1) });
       const cards = tn('dial', session?.perPlayer ?? 0);
       let msg = t('play.drew', { player: name, cards });
-      if (next.every(Boolean)) {
-        // everyone has drawn: present the last drawer's cards in hand format right away
-        setViewing(p);
-        setFocus(null);
-        msg += ` ${t('play.viewing', { player: name, cards })}`;
-      }
+      if (next.every(Boolean)) msg += ` ${t('play.allDrawn')}`; // hands appear next to every player icon
       setAnnounce(msg);
     },
     [t, tn, fmt, session, drawn],
@@ -109,21 +102,19 @@ export function App() {
       const icon = badges.current[p]?.getBoundingClientRect();
       if (canAnimate() && deck && icon && deck.width > 0 && icon.width > 0) setFlight({ player: p, from: deck, to: icon });
       else commitDraw(p);
-    } else if (allDrawn) {
-      const next = viewing === p ? null : p;
-      setViewing(next);
-      setFocus(null);
-      setAnnounce(next === null ? '' : t('play.viewing', { player: t('player.name', { n: fmt(p + 1) }), cards: tn('dial', session.perPlayer) }));
-    } else {
+    } else if (!allDrawn) {
       setAnnounce(t('play.waiting'));
     }
   };
 
-  const toggle = (i: number) => {
-    const next = toggleFocus(focus, i);
-    setFocus(next);
-    const hand = session!.hands[viewing!];
-    const label = mode.cardLabel(hand[next ?? i], locale);
+  const toggle = (p: number, i: number) => {
+    const next = toggleFocus(focus[p] ?? null, i);
+    setFocus((f) => {
+      const c = f.slice();
+      c[p] = next;
+      return c;
+    });
+    const label = mode.cardLabel(session!.hands[p][i], locale);
     setAnnounce(t(next === null ? 'hand.putBack' : 'hand.picked', { label }));
   };
 
@@ -182,8 +173,6 @@ export function App() {
   } else {
     const dealtCount = drawn.filter(Boolean).length * session.perPlayer;
     const remaining = Math.max(0, session.deckSize - dealtCount - landed);
-    const showHand = allDrawn && viewing !== null;
-    const hand = showHand ? session.hands[viewing!] : [];
     body = (
       <main className="screen play">
         <div className="toprow">
@@ -196,43 +185,42 @@ export function App() {
         <div className="deckrow">
           <DeckPile ref={deckRef} remaining={remaining} />
         </div>
+        <p className="hint-line">{allDrawn ? t('hand.hint') : t('play.hintDraw')}</p>
         <div className="arena">
-          {(['left', 'right'] as const).map((side) => (
-            <div key={side} className={`side ${side}`} role="group" aria-label={t('players.label')}>
-              {session.hands.map((_, p) =>
-                (p % 2 === 0) === (side === 'left') ? (
-                  <PlayerBadge
-                    key={p}
-                    ref={(el) => {
-                      badges.current[p] = el;
-                    }}
-                    index={p}
-                    drawn={drawn[p] ? session.perPlayer : null}
-                    selected={viewing === p}
-                    busy={flight !== null}
-                    onClick={() => onPlayer(p)}
-                  />
-                ) : null,
-              )}
-            </div>
-          ))}
-          {showHand ? (
-            <Hand
-              key={`${viewing}`}
-              cards={hand}
-              labels={hand.map((c) => mode.cardLabel(c, locale))}
-              focus={focus}
-              onToggle={toggle}
-              onClear={() => setFocus(null)}
-              getOrigin={() => badges.current[viewing!]?.getBoundingClientRect() ?? null}
-            />
-          ) : (
-            <div className="table">
-              <div className="hint-panel">
-                <span>{allDrawn ? t('play.hintView') : t('play.hintDraw')}</span>
+          {(['left', 'right'] as const).map((side) => {
+            const seats = session.hands.map((_, p) => p).filter((p) => (p % 2 === 0) === (side === 'left'));
+            if (seats.length === 0) return null;
+            return (
+              <div key={side} className={`side ${side}`}>
+                {seats.map((p) => (
+                  <div key={p} className="seat">
+                    <PlayerBadge
+                      ref={(el) => {
+                        badges.current[p] = el;
+                      }}
+                      index={p}
+                      drawn={drawn[p] ? session.perPlayer : null}
+                      busy={flight !== null}
+                      onClick={() => onPlayer(p)}
+                    />
+                    <div className="seat-hand">
+                      {allDrawn && (
+                        <Hand
+                          cards={session.hands[p]}
+                          labels={session.hands[p].map((c) => mode.cardLabel(c, locale))}
+                          label={t('player.name', { n: fmt(p + 1) })}
+                          focus={focus[p] ?? null}
+                          onToggle={(i) => toggle(p, i)}
+                          onClear={() => setFocus((f) => f.map((x, k) => (k === p ? null : x)))}
+                          getOrigin={() => badges.current[p]?.getBoundingClientRect() ?? null}
+                        />
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>
-          )}
+            );
+          })}
         </div>
         <div className="sr-only" role="status" aria-live="polite">{announce}</div>
         {flight && (
