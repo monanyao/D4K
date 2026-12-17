@@ -70,21 +70,20 @@ body { font-family: var(--font); color: var(--c-text); line-height: 1.35; backgr
 .dial { gap: 0; --key: 50px; container-type: size; }
 /* Typewriter keys: dark ring, brass collar, parchment cap, short stem welded to the reel housing */
 .key { position: relative; flex: none; z-index: 2; width: var(--key); height: var(--key); padding: 0; border: 0; cursor: pointer; border-radius: 50%; font: inherit;
-  background: radial-gradient(circle at 50% 40%, #e2b45c 0 60%, #7a4e14 62% 70%, #1b0e04 72%); box-shadow: 0 3px 4px #000a; }
+  background: radial-gradient(circle at 50% 50%, #e2b45c 0 60%, #7a4e14 62% 70%, #1b0e04 72% 100%); box-shadow: 0 3px 4px #000a; }
 .key span { position: absolute; inset: 7px; display: flex; align-items: center; justify-content: center; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fffbe9, #f1e3c0 55%, #c9b27a); border: 2px solid #3b2410; box-shadow: inset 0 -3px 3px #0003, inset 0 2px 2px #fff9;
   font-size: 0; color: var(--c-ink); transition: transform 0.08s; }
 .key span::before, .key.down span::after { content: ""; position: absolute; left: 50%; top: 50%; width: 48%; height: 3px; margin: -1.5px 0 0 -24%; border-radius: 2px; background: currentColor; }
 .key.down span::after { width: 3px; height: 48%; margin: -24% 0 0 -1.5px; }
-.key::after { content: ""; position: absolute; left: 50%; width: 14px; height: 10px; margin-left: -7px; background: linear-gradient(90deg, #5a3a10, #e0b25a 45%, #5a3a10); border: 1px solid #1b0e04; z-index: -1; }
-.key.up { margin-bottom: -8px; } .key.up::after { bottom: -8px; }
-.key.down { margin-top: -8px; } .key.down::after { top: -8px; }
+.key.up { margin-bottom: -4px; }
+.key.down { margin-top: -4px; }
 .key:active:not(:disabled) span { transform: translateY(2px); box-shadow: inset 0 -1px 1px #0003; }
 .key:disabled { cursor: not-allowed; filter: saturate(0.4) brightness(0.8); }
 .key:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .reel-wrap { flex: none; min-width: 0; width: 100%; display: flex; justify-content: center; }
 .reel {
-  --cell: max(22px, min(calc((100cqh - 2 * var(--key) + 16px) * 0.21), 31cqw));
+  --cell: max(22px, min(calc((100cqh - 2 * var(--key) + 8px) * 0.21), 31cqw));
   position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(var(--cell) * 0.12);
   padding: calc(var(--cell) * 0.32) calc(var(--cell) * 0.4) calc(var(--cell) * 0.14);
   background: linear-gradient(145deg, #f3cd6e, #c0902f 45%, #8a5d14);
