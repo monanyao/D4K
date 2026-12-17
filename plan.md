@@ -1,6 +1,6 @@
 # Deck for Kids (D4K) — Implementation Plan
 
-**Status (2026-12-17):** Phases 0–5 implemented. Current gameplay: number reel → Start deals the cards from a deck pile into a fanned hand (no hand drawn); tap pops a card out/focuses, tap again puts it back, tap another switches. Steampunk backdrop (riveted plate, copper pipes, self-turning cogs, venting steam), gauges and nameplate on the landing page. 24 unit/component tests and the browser smoke tests (file:// and `/D4K/` subpath; 3 locales × 6 viewports; 54-card hand) pass locally. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, and confirming the live Pages deployment of the latest commit.
+**Status (2026-12-17):** Phases 0–5 implemented. Gameplay: two number reels (players 1–4, cards each) → Start shows the 54-card deck and one icon per player; tapping an icon animates random cards from the deck to that player (deck count drops, e.g. 54 → 49 → 44); after everyone drew, tapping icons shows each player's fanned hand with pop-out focus. Steampunk backdrop, gauges, nameplate. 28 unit/component tests and the browser smoke tests (file:// and `/D4K/`; 3 locales × 6 viewports; 54-card hand) are the verification suite. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, confirm live deployment of the latest commit.
 
 Implementation notes: "lint" = `scripts/lint-boundaries.mjs` (core↔modes isolation) + `tsc --noEmit` (no ESLint yet). The portable bundle is produced by `scripts/postbuild.mjs` (inlines JS/CSS into one classic-script `dist/index.html`) and guarded by `scripts/check-dist.mjs`.
 
@@ -40,8 +40,9 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 
 **Done when:** all unit tests in specs §11.1 pass.
 
-## Phase 3 — Home screen and number reel
+## Phase 3 — Home screen and number reels (players, cards each)
 - [x] App state machine (`home | play | end`), in-memory only; theme tokens applied from the mode.
+- [x] Two reels side by side: Players (1–4, one drum) and Cards each (1…⌊54÷players⌋, clamped when players change); −/+ below each.
 - [x] `NumberReel` component: two mechanical digit drums (odometer carry), vertical drag + wheel + keyboard (±1, ±10, Home/End) + −/+ buttons, `role=slider` with `aria-valuetext`, turning gears, container-query sizing, `touch-action:none` on the reel only.
 - [x] `LanguageSwitcher` (English / 中文 / Norsk), mode selector from registry, big **Start** button.
 - [x] Reduced-motion handling for the reel.
@@ -49,14 +50,17 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 
 **Done when:** Home works in all languages at 320×568 with no scrolling; Start creates a session.
 
-## Phase 4 — Play screen: deck, hand, pop-out focus
-- [x] `core/handLayout.ts`: pure geometry for the fanned hand (single tilted row or several overlapped rows), focus area, tilt-aware bounds; unit-tested for N = 1…54 on several table sizes.
-- [x] `Hand`: cards dealt from the `DeckPile` (staggered fly + flip), `aria-pressed` toggle buttons, roving tabindex keyboard model, Escape puts back, live announcements.
-- [x] `toggleFocus` (tap focuses; tap again puts back; tap another switches); focused card enlarged in the focus area with its name; dashed slot + hint before any focus.
-- [x] Home; Restart with in-viewport confirm dialog (focus trap, Esc) that reshuffles and redeals.
-- [x] Flow tests: deal N cards, pick/switch/put back, keyboard, restart, language switch keeps focus.
+## Phase 4 — Play screen: deck, players, draw animation, hands
+- [x] `core/session.ts`: `createSession(lookup, modeId, players, perPlayer)` (one shuffle, disjoint hands), `maxPerPlayer`, validation; `GameMode` gains `minPlayers`/`maxPlayers`.
+- [x] `DeckPile` with live count (starts at 54, "Deck is empty" at 0); nothing is drawn automatically.
+- [x] `PlayerBadge` icons (avatar, number, name, status) — tap to draw; disabled during a flight.
+- [x] `Flight`: cards leave random spots of the deck along randomized arcs to the player's icon (Web Animations API); deck count decreases as cards land; instant under reduced motion.
+- [x] After all players drew: tap icons to view each player's hand (cards fly from the icon); tap selected icon to hide; early taps announce "let everyone draw first".
+- [x] `core/handLayout.ts` + `Hand`: fanned/multi-row hand, pop-out focus, put back, switch, keyboard model, announcements.
+- [x] Home; Restart with confirm dialog (full reset to 54 cards, everyone undrawn).
+- [x] Tests: session/hands disjointness, reel clamping, draw → deck count, view rules, pop-out, keyboard, restart, language switch.
 
-**Done when:** every card in a hand of 1–54 can be picked out and put back by touch and keyboard in all three languages, with no scrolling or clipping.
+**Done when:** every player can draw, the deck count is always right, every hand (1–54 cards) can be viewed and each card picked out and put back by touch and keyboard in all three languages, with no scrolling or clipping.
 
 ## Phase 5 — Art and theme
 - [x] Original/licensed SVG card faces: corners, pips, suit glyphs, face-card art, two distinct Jokers; `assets/LICENSES.md`.
@@ -95,6 +99,7 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 | Risk | Mitigation |
 |---|---|
 | Reel drag unusable on touch | Vertical drag + wheel plus always-visible −/+ and keyboard fallbacks |
+| Draw animation and deck count drift apart | Count = 54 − committed draws − landed cards; commit happens exactly once when the last card lands; cancelled on Restart/unmount |
 | 54 overlapped cards are hard to tap | Multi-row layout keeps ≥ 26 px per card; focus preview shows the card large; keyboard roving; smoke test checks every card has a tappable area; scrub-to-select is a possible follow-up |
 | Animated backdrop hurts battery/perf or readability | CSS transform/opacity only, low-opacity cogs/steam behind content, stopped under reduced motion |
 | No-scroll layout breaks with long text or 200% zoom | Adaptive layouts, `clamp()`, landscape rearrangement; test the matrix early (start in Phase 3, not Phase 6) |

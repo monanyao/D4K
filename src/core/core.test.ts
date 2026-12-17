@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { secureRandomInt, shuffle } from './shuffle';
-import { createSession, toggleFocus } from './session';
+import { createSession, maxPerPlayer, toggleFocus } from './session';
 import { computeLayout } from './handLayout';
 import { getMode } from '../modes/registry';
 import { createClassicDeck } from '../modes/classic/deck';
@@ -42,20 +42,40 @@ describe('classic deck', () => {
 });
 
 describe('session', () => {
-  it('draws N distinct cards for every N in 1..54', () => {
+  const ids = (cards: { id: string }[]) => cards.map((c) => c.id);
+
+  it('single player: draws N distinct cards for every N in 1..54', () => {
     for (let n = 1; n <= 54; n++) {
-      const s = createSession(getMode, 'classic', n);
-      expect(s.cards).toHaveLength(n);
-      expect(new Set(s.cards.map((c) => c.id)).size).toBe(n);
+      const s = createSession(getMode, 'classic', 1, n);
+      expect(s.hands).toHaveLength(1);
+      expect(s.hands[0]).toHaveLength(n);
+      expect(new Set(ids(s.hands[0])).size).toBe(n);
+      expect(s.deckSize).toBe(54);
     }
   });
-  it('rejects bad counts and unknown modes', () => {
-    for (const n of [0, 55, -1, 2.5, NaN]) expect(() => createSession(getMode, 'classic', n)).toThrow();
-    expect(() => createSession(getMode, 'nope', 5)).toThrow(/Unknown mode/);
+  it('multiplayer: every card across all hands is distinct and from one deck', () => {
+    for (const players of [1, 2, 3, 4]) {
+      const per = maxPerPlayer(getMode('classic')!, players, 54);
+      const s = createSession(getMode, 'classic', players, per);
+      const all = s.hands.flat();
+      expect(all).toHaveLength(players * per);
+      expect(new Set(ids(all)).size).toBe(players * per);
+      expect(players * per).toBeLessThanOrEqual(54);
+    }
+  });
+  it('maxPerPlayer shrinks as players increase', () => {
+    const m = getMode('classic')!;
+    expect([1, 2, 3, 4].map((p) => maxPerPlayer(m, p, 54))).toEqual([54, 27, 18, 13]);
+  });
+  it('rejects bad counts, bad player numbers, over-dealing and unknown modes', () => {
+    for (const n of [0, 55, -1, 2.5, NaN]) expect(() => createSession(getMode, 'classic', 1, n)).toThrow();
+    for (const p of [0, 5, 1.5]) expect(() => createSession(getMode, 'classic', p, 3)).toThrow();
+    expect(() => createSession(getMode, 'classic', 4, 14)).toThrow();
+    expect(() => createSession(getMode, 'nope', 1, 5)).toThrow(/Unknown mode/);
   });
   it('rejects decks with duplicate ids', () => {
     const bad: GameMode = { ...getMode('classic')!, id: 'bad', createDeck: () => [{ id: 'x', rank: 'A', suit: 'S' }, { id: 'x', rank: 'A', suit: 'S' }] };
-    expect(() => createSession((i) => (i === 'bad' ? bad : undefined), 'bad', 1)).toThrow(/duplicate/);
+    expect(() => createSession((i) => (i === 'bad' ? bad : undefined), 'bad', 1, 1)).toThrow(/duplicate/);
   });
   it('toggleFocus: tap focuses, tap again puts back, tap another switches', () => {
     expect(toggleFocus(null, 2)).toBe(2);
@@ -63,8 +83,8 @@ describe('session', () => {
     expect(toggleFocus(2, 4)).toBe(4);
   });
   it('every session deals a fresh shuffle', () => {
-    const a = createSession(getMode, 'classic', 54).cards.map((c) => c.id).join();
-    const b = createSession(getMode, 'classic', 54).cards.map((c) => c.id).join();
+    const a = ids(createSession(getMode, 'classic', 1, 54).hands[0]).join();
+    const b = ids(createSession(getMode, 'classic', 1, 54).hands[0]).join();
     expect(a).not.toBe(b);
   });
 });

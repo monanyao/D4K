@@ -4,7 +4,7 @@ Derived from [intend.md](intend.md). Normative keywords: **MUST**, **SHOULD**, *
 Status: MVP (Classic mode only). Distribution: GitHub Pages **and** portable `file://` (double-click `index.html`). Languages: English (`en`), Simplified Chinese (`zh-CN`), Norwegian Bokmål (`nb`).
 
 ## 1. Overview
-D4K is a static, mobile-first card-drawing web app hosted on GitHub Pages. The player picks a number of cards (1–54) with a steampunk mechanical number reel, the app shuffles a 54-card deck and deals that many unique cards into a fanned hand; touching a card pops it out and focuses it. No backend, account, tracking, or persistence.
+D4K is a static, mobile-first card-drawing web app hosted on GitHub Pages. The group picks the number of players (1–4) and the cards each player draws (1…⌊54 ÷ players⌋) with two steampunk mechanical number reels. In the game view each player taps their icon to draw: an animation takes cards from the 54-card deck to that player and the deck count drops. Once everyone has drawn, tapping a player icon shows that player's fanned hand; touching a card pops it out and focuses it. No backend, account, tracking, or persistence.
 
 ### Non-goals (MVP)
 Scoring, turns, timers, win conditions, additional modes, service worker/offline, persisted sessions, user accounts, analytics.
@@ -37,7 +37,7 @@ Card art is inlined (React SVG components or an inline SVG sprite) so a single H
 ```text
 src/
   app/          # App shell, screen state machine, providers
-  components/   # NumberReel, Hand, DeckPile, CardFace, CardBack, Background, Gauge, Gear, LanguageSwitcher, ConfirmDialog
+  components/   # NumberReel, PlayerBadge, Flight, Hand, DeckPile, CardFace, CardBack, Background, Gauge, Gear, LanguageSwitcher, ConfirmDialog
   core/         # shuffle.ts, session.ts, handLayout.ts, types.ts (mode-agnostic)
   i18n/         # en.ts, zh-CN.ts, nb.ts, index.ts (provider, useT, detectLocale, formatters)
   modes/
@@ -58,17 +58,25 @@ type GameMode = {
   theme: Record<string, string>;      // CSS custom property tokens
   createDeck(): Card[];               // fresh deck per call, never shared
   cardLabel(card: Card, locale: Locale): string;
-  minDraw: number;
+  minDraw: number;                    // cards one player may draw
   maxDraw: number;
+  minPlayers: number;
+  maxPlayers: number;
 };
-type Session = { modeId: string; count: number; cards: Card[] }; // the dealt hand, in order
-// UI state (not in core): focus: number | null  — index of the card popped out of the hand
+type Session = {
+  modeId: string;
+  players: number;
+  perPlayer: number;                  // cards each player draws
+  deckSize: number;                   // full deck, e.g. 54
+  hands: Card[][];                    // hands[p] = cards player p receives when they draw (one shuffle, disjoint slices)
+};
+// UI state (not in core): drawn: boolean[]; viewing: number | null; focus: number | null; landed: number (cards that have visually landed during a flight)
 type Screen = 'home' | 'play';
 ```
 
 ### 3.2 Rules
 - `registry.ts` explicitly registers implemented modes only; the selector and draw bounds derive from it.
-- `createSession(modeId, count)`: look up mode (throw on unknown) → `createDeck()` → validate unique ids and `minDraw ≤ count ≤ min(maxDraw, deck.length)` → Fisher–Yates shuffle → `slice(0, count)`.
+- `createSession(lookup, modeId, players, perPlayer)`: look up mode (throw on unknown) → `createDeck()` → validate unique ids, `minPlayers ≤ players ≤ maxPlayers`, `minDraw ≤ perPlayer ≤ maxPerPlayer`, `players × perPlayer ≤ deck.length` → one Fisher–Yates shuffle → consecutive slices `[p·n, (p+1)·n)` are the hands (no card is ever in two hands). `maxPerPlayer(mode, players, deckSize) = min(maxDraw, ⌊deckSize / players⌋)` (54 / 27 / 18 / 13 for 1–4 players).
 - Shuffle uses `crypto.getRandomValues` with rejection sampling (no modulo bias); input array is not mutated.
 - `core/` MUST NOT import from `modes/` or reference suits/ranks/art. Modes MUST NOT import from each other.
 - Changing mode discards the session, applies the new theme tokens (set on the root element) and new bounds.
@@ -76,29 +84,42 @@ type Screen = 'home' | 'play';
 ## 4. Screens and behavior
 
 ### 4.1 Home (setup)
-- Branding: title on a riveted nameplate flanked by two animated pressure gauges, localized tagline, language switcher, mode selector (Classic enabled; no placeholder modes), the **number reel** (§5), and a **Start** button (copper pressure plate with a slowly turning gear).
-- Reel value: integer 1–54, default 5, clamped.
-- Start → `createSession` → screen `play` in place (no navigation, no history entries).
+- Branding: title on a riveted nameplate flanked by two animated pressure gauges, localized tagline, language switcher, mode selector (Classic enabled; no placeholder modes).
+- **Two number reels side by side** (§5): **Players** (1–4, default 2, single drum) and **Cards each** (1…`maxPerPlayer`, default 5, two drums). Each reel has its own − / + buttons below it. Changing players recomputes the cards-each maximum and clamps the value (e.g. 27 → 13 when going to 4 players).
+- **Start** button (copper pressure plate with a slowly turning gear) → `createSession` → screen `play` in place (no navigation, no history entries).
 
-### 4.2 Play (hand model)
-- **Deal:** the N cards start stacked on the **deck pile** (top bar, caption "{n} left" → "Deck is empty" once dealt) face-down and fly into the hand with a stagger (`min(70 ms, 900/N)` per card), flipping face-up (`transform` transitions on `.hcard` and its inner flip element, ≈0.5 s each). All cards are always visible; there is no Draw, Previous or Next control and no end screen.
-- **Hand layout** (`core/handLayout.ts`, pure and unit-tested): the table (everything below the top bar) is split into a **focus area** (top half, or left 40 % when `W > 1.5·H`) and a **hand area**. The hand is a fan: one row tilted by up to ±12° on a shallow arc when it fits; otherwise N is split into several overlapped rows (each row reveals ≥ 30 % of card height, each card ≥ 26 px of its left strip). The row count maximizing card size is chosen. Every card (including tilt overhang) stays fully inside the table for N = 1…54. The hand itself (fingers) is **not** drawn.
-- **Pop out / focus:** tapping a hand card sets `focus = i`; that card transitions to the focus area, enlarged (card height ≤ focus area height − caption), above all other cards (`z-index`), with its localized name as a caption. Its slot in the hand stays empty. Before any focus, a dashed slot with the hint "Tap a card to pick it out" marks the focus area.
-- **Put back / switch:** tapping the focused card sets `focus = null` and the card returns to its hand position; tapping another card makes that card the focus (the previous one returns). `toggleFocus(current, tapped)` implements this. At most one card is focused.
-- Each hand card is a `<button aria-pressed>` with its localized card name. Keyboard: roving tabindex; ←/↑ and →/↓ move between cards, Home/End jump, Enter/Space toggle, Escape puts the focused card back. A polite live region announces "{label} picked out" / "{label} back in your hand".
-- **Reduced motion:** transitions are disabled, so dealing and pop-out are instant.
-- Controls: **Home**, **Restart**, language switcher. **Restart** opens an in-viewport confirm dialog (Cancel / Restart); on confirm it reshuffles and redeals the same mode and count (focus cleared). Dialog traps focus, closes on Esc, needs no scrolling.
-- **Home** returns to setup (session discarded; the reel keeps the last chosen count in memory).
+### 4.2 Play
+**Layout (top → bottom):** language switcher; bar with **Home**, the **deck pile** (small stack of card backs with a live "{n} left" caption, "Deck is empty" at 0) and **Restart**; a row of **player icons**; the table. In short landscape the bar and player icons form a left column and the table fills the rest.
+
+**Initial state:** nothing is drawn. Deck shows **54 left**. The table shows a dashed panel with the hint "Tap a player to draw cards". Each player icon (`PlayerBadge`: goggled steampunk avatar with a numbered badge, "Player n", and "Draw") pulses softly.
+
+**Draw (tap an undrawn player icon):**
+- The icon becomes busy (all icons disabled) while the flight plays. `Flight` renders up to 12 face-down card backs in a fixed overlay. Each starts at a **random position/rotation inside the deck pile**, then follows a **randomized arc** (random sideways drift, lift and spin) to the player's icon, shrinking and fading on arrival (≈650 ms each, staggered by `min(110 ms, 650/visual)`), using the Web Animations API with `transform`/`opacity` only. Each visual card stands for ⌊cards-each ÷ visual⌋ (+1) real cards.
+- As each card lands, `landed` increases, so the **deck count visibly decreases during the flight**; when the last card lands the draw is committed (`drawn[p] = true`, `landed = 0`) and the deck count is `deckSize − drawnPlayers × perPlayer` (e.g. 54 → 49 → 44 with 5 each).
+- The icon then shows "✓ {n} cards". A player draws only once. Which cards a player gets is fixed by the session's shuffle (§3.2), so the animation is cosmetic-random but results are fair and disjoint.
+- With `prefers-reduced-motion` (or no Web Animations support) the draw is committed instantly.
+- Tapping an already-drawn player **before everyone has drawn** does nothing visible and announces "Let everyone draw first".
+
+**After all players have drawn:** the table hint becomes "Tap a player to see their cards". Tapping a player icon selects it (`aria-pressed`, highlighted) and shows that player's **fanned hand** (below); tapping another icon switches hands (focus cleared); tapping the selected icon again hides the hand.
+
+**Hand (per player)** — unchanged mechanics, new origin: cards **fly out of the selected player's icon** into the fan (stagger `min(70 ms, 900/N)`, flip face-up, ≈0.5 s `transform` transitions). The hand itself (fingers) is **not** drawn.
+- **Hand layout** (`core/handLayout.ts`, pure and unit-tested): the table is split into a **focus area** (top half, or left 40 % when `W > 1.5·H`) and a **hand area**. One tilted row (≤ ±12°, shallow arc) when it fits, otherwise N is split into several overlapped rows (each row reveals ≥ 30 % of card height; each card ≥ 26 px of its left strip); the row count maximizing card size is chosen. Every card (including tilt overhang) stays inside the table for N = 1…54.
+- **Pop out / focus:** tapping a hand card sets `focus = i`; it moves to the focus area, enlarged and above the others, with its localized name as caption; its slot in the hand stays empty. Before any focus a dashed slot shows "Tap a card to pick it out".
+- **Put back / switch:** tapping the focused card clears the focus (card returns); tapping another card makes it the focus. `toggleFocus(current, tapped)`. At most one card is focused.
+- Each hand card is a `<button aria-pressed>` with its localized name; keyboard: roving tabindex, ←/↑ →/↓ move, Home/End jump, Enter/Space toggle, Escape puts the focused card back.
+
+**Controls:** **Home** (discard session) and **Restart** (in-viewport confirm dialog; on confirm: new shuffle, all players undrawn, deck back to 54, viewing/focus cleared; dialog traps focus, closes on Esc, needs no scrolling). Announcements (polite live region): "{player} drew {n} cards", "{player}: {n} cards" when viewing, "{label} picked out" / "{label} back in your hand", "Let everyone draw first".
 
 ### 4.3 Removed flows
-The one-at-a-time Draw flow and the completion screen were replaced by the hand model above.
+The one-at-a-time Draw/Previous/Next flow, the single-player auto-dealt hand and the completion screen no longer exist.
 
 ### 4.4 State
-In-memory React state only (`mode`, `count`, `cards`, `focus`, `locale`). No cookies, localStorage, IndexedDB, or network storage. Reload resets everything.
+In-memory React state only (`mode`, `players`, `count`, `session`, `drawn`, `viewing`, `focus`, `locale`). No cookies, localStorage, IndexedDB, or network storage. Reload resets everything.
 
 ## 5. Number reel component (`NumberReel`)
+Used twice on the Home screen (Players, Cards each). Props: `value, min, max, onChange, label, incLabel, decLabel, valueText`. The tens drum is only rendered when `max ≥ 10` (so the Players reel has one drum).
 - **Visual:** a brass housing (copper-edged, riveted) with two **mechanical digit drums** (tens, ones) behind a dark window showing three digits (previous, current, next) with cylindrical shading; red pointers mark the current row; a nameplate under the window shows the localized "Number of cards"; two small gears behind the housing turn continuously by themselves in opposite directions (14 s / 10 s per turn, CSS animation, stopped under reduced motion) and get an extra kick when the value changes. A zero in the tens drum is dimmed. The ones drum repeats 0–9 so 9 → 0 keeps rolling in one direction (odometer carry). Drum motion: `transform: translateY` with a short ease-out (≈0.28 s).
-- **Inputs:** vertical drag on the window (dragging up increases; ≈0.6 cell of travel per step), mouse wheel, keyboard, and visible **−** / **+** buttons (≥ 44×44 px).
+- **Inputs:** vertical drag on the window (dragging up increases; ≈0.6 cell of travel per step), mouse wheel, keyboard, and visible **−** / **+** buttons (≥ 44×44 px) placed **below** the reel.
 - **Accessibility:** the window is `role="slider"`, focusable, `aria-valuemin=1`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext` (localized, e.g. "5 cards"); ArrowUp/Right +1, ArrowDown/Left −1, PageUp/PageDown ±10, Home/End min/max. The digit drums are `aria-hidden`. The group has a localized label.
 - Sizing uses container query units (`cqh`/`cqw`) so the reel scales to the space left on the setup screen.
 - `touch-action: none` applies only to the reel window; the rest of the page keeps default gestures.
@@ -147,7 +168,17 @@ Steampunk for kids (not horror). Palette tokens (set from `classicTheme`): `--c-
 | `lang.label` | Language | 语言 | Språk |
 | `mode.label` | Game mode | 游戏模式 | Spillmodus |
 | `mode.classic` | Classic | 经典 | Klassisk |
-| `dial.label` | Number of cards | 牌的数量 | Antall kort |
+| `dial.label` | Cards each | 每人几张牌 | Kort til hver |
+| `players.label` | Players | 玩家人数 | Spillere |
+| `players.one` / `players.other` | {n} player / {n} players | {n} 位玩家 | {n} spiller / {n} spillere |
+| `players.inc` / `players.dec` | More players / Fewer players | 增加玩家 / 减少玩家 | Flere spillere / Færre spillere |
+| `player.name` | Player {n} | 玩家 {n} | Spiller {n} |
+| `player.draw` | Draw | 抽牌 | Trekk |
+| `play.hintDraw` | Tap a player to draw cards | 点一位玩家来抽牌 | Trykk på en spiller for å trekke kort |
+| `play.hintView` | Tap a player to see their cards | 点一位玩家，查看他的牌 | Trykk på en spiller for å se kortene |
+| `play.drew` | {player} drew {cards} | {player}抽了{cards} | {player} trakk {cards} |
+| `play.viewing` | {player}: {cards} | {player}：{cards} | {player}: {cards} |
+| `play.waiting` | Let everyone draw first | 先让大家都抽完牌 | La alle trekke først |
 | `dial.one` / `dial.other` | {n} card / {n} cards | {n} 张牌 | {n} kort |
 | `dial.inc` / `dial.dec` | More cards / Fewer cards | 增加 / 减少 | Flere kort / Færre kort |
 | `action.start` | Start | 开始 | Start |
@@ -204,15 +235,16 @@ No network calls at runtime, no storage APIs, no analytics. Asset provenance and
 ### 11.1 Unit (Vitest)
 - Deck: exactly 54 cards, unique ids, 52 standard + 2 Jokers, 13 ranks × 4 suits, Jokers' suit `null`.
 - Shuffle: output is a permutation; input unmutated; distribution sanity test with seeded/stubbed RNG; rejection sampling has no modulo bias.
-- Session: deals N distinct cards for N = 1…54; rejects 0, 55, non-integers, unknown mode; fresh shuffle every session; `toggleFocus` (tap focuses, tap again clears, tap another switches).
+- Session: single player deals N distinct cards for N = 1…54; for 1–4 players every card across all hands is distinct and `players × perPlayer ≤ 54`; `maxPerPlayer` = 54/27/18/13; rejects 0 or > max cards, bad player counts (0, 5, non-integers), over-dealing (4 × 14) and unknown modes; duplicate-id decks rejected; fresh shuffle every session; `toggleFocus` (tap focuses, tap again clears, tap another switches).
 - Hand layout: for every N = 1…54 and a set of table sizes, every card (including its tilt bounding box) and the focus card lie inside the table.
 - Mode isolation: two `createDeck()` calls return independent arrays; mutating one does not affect another; `core/` has no import of `modes/` (lint rule or test).
 - i18n: catalogs have identical key sets; `detectLocale` cases (`zh-CN`, `zh-TW`→`zh-CN`, `nb-NO`, `nn`, `no`, `en-GB`, `fr`→`en`, empty→`en`); `cardLabel` returns a non-empty, unique label for all 54 cards in all three locales; switching locale does not alter session cards or index.
 
 ### 11.2 Component / e2e (Vitest + Testing Library; Playwright optional)
-- Number reel reachable and operable via keyboard, buttons, and drag/wheel; every value 1–54 selectable; digit drums roll with the value.
-- Full flow: Home → Start → N cards in the hand (`aria-pressed=false`) → tap pops one out (exactly one pressed, hint hidden, announcement) → tap another switches → tap again puts back; keyboard (arrows, Enter, Escape); Restart confirm/cancel/redeal; language switch keeps the focused card. In the real-browser smoke test every card must have a tappable (topmost) area, and layout checks run for the hand, focused and dialog states, plus a 54-card hand on all six viewports.
-- Reduced motion: with `prefers-reduced-motion`, dealing and pop-out are instant and the backdrop is static (no steam).
+- Reels: Players 1–4 and Cards each reachable via keyboard/buttons/drag/wheel; raising players lowers the cards-each maximum (27 → 13) and clamps the value; digit drums roll with the value.
+- Full flow: Home → Start (deck "54 left", one icon per player, no hand shown, hint) → tap Player 1 (deck "49 left", icon "✓ 5 cards") → tapping Player 1 again before everyone drew shows no hand → tap Player 2 ("44 left") → hint changes → tap Player 1 (hand of 5) → pick / switch / put back (exactly one `aria-pressed` card) → tap Player 2 (a different set of 5; no card shared) → tap again hides; single player with 54 cards empties the deck ("Deck is empty") and shows 54 cards; keyboard (arrows, Enter, Escape); Restart confirm/cancel resets to "54 left"; language switch keeps drawn state.
+- In the real-browser smoke test the flight animation runs (layout checked mid-flight), every hand card has a tappable (topmost) area, and a 54-card hand is checked on all six viewports.
+- Reduced motion: with `prefers-reduced-motion`, the draw commits instantly (no flight), hands appear without fly-in, and the backdrop is static (no steam).
 - Language switch on Home and in Play updates text, `lang`, and live-region output without resetting state.
 - Viewport matrix in §8 × three locales: no document scroll (`scrollHeight ≤ clientHeight`) and no control outside the viewport.
 - Automated a11y checks (axe) on each screen/locale.

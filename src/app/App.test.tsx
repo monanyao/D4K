@@ -10,54 +10,98 @@ const setup = (locale: 'en' | 'zh-CN' | 'nb' = 'en') =>
 const status = () => screen.getAllByRole('status').map((e) => e.textContent).join(' ');
 
 describe('App flow', () => {
-  it('dial: keyboard and buttons reach 1..54', async () => {
+  it('reels: players 1–4, cards each shrinks with more players, keyboard and buttons work', async () => {
     const user = userEvent.setup();
     setup();
-    const slider = screen.getByRole('slider');
-    expect(slider).toHaveAttribute('aria-valuenow', '5');
-    slider.focus();
+    const players = screen.getByRole('slider', { name: 'Players' });
+    const cards = screen.getByRole('slider', { name: 'Cards each' });
+    expect(players).toHaveAttribute('aria-valuenow', '2');
+    expect(cards).toHaveAttribute('aria-valuenow', '5');
+    expect(cards).toHaveAttribute('aria-valuemax', '27');
+    cards.focus();
     await user.keyboard('{End}');
-    expect(slider).toHaveAttribute('aria-valuenow', '54');
-    expect(screen.getByRole('button', { name: 'More cards' })).toBeDisabled();
+    expect(cards).toHaveAttribute('aria-valuenow', '27');
+    players.focus();
+    await user.keyboard('{End}');
+    expect(players).toHaveAttribute('aria-valuenow', '4');
+    expect(cards).toHaveAttribute('aria-valuemax', '13');
+    expect(cards).toHaveAttribute('aria-valuenow', '13'); // clamped
+    expect(screen.getByRole('button', { name: 'More players' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Fewer players' }));
+    expect(players).toHaveAttribute('aria-valuenow', '3');
+    players.focus();
     await user.keyboard('{Home}');
-    expect(slider).toHaveAttribute('aria-valuenow', '1');
-    await user.click(screen.getByRole('button', { name: 'More cards' }));
-    expect(slider).toHaveAttribute('aria-valuenow', '2');
-    slider.focus();
-    await user.keyboard('{PageUp}');
-    expect(slider).toHaveAttribute('aria-valuenow', '12');
+    expect(players).toHaveAttribute('aria-valuenow', '1');
+    expect(cards).toHaveAttribute('aria-valuemax', '54');
   });
 
-  it('deals all N cards into the hand; tap pops a card out, tap again puts it back, tap another switches', async () => {
+  it('starts with the full deck and player icons; nothing is drawn automatically', async () => {
     const user = userEvent.setup();
     setup();
     await user.click(screen.getByRole('button', { name: 'Start' }));
-    const hand = screen.getByRole('group', { name: 'Your cards' });
-    const cards = within(hand).getAllByRole('button');
-    expect(cards).toHaveLength(5);
-    expect(screen.getByText('Tap a card to pick it out')).toBeInTheDocument();
-    cards.forEach((c) => expect(c).toHaveAttribute('aria-pressed', 'false'));
+    expect(screen.getByText('54 left')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Player \d:/ })).toHaveLength(2);
+    expect(screen.queryByRole('group', { name: 'Your cards' })).toBeNull();
+    expect(screen.getByText('Tap a player to draw cards')).toBeInTheDocument();
+  });
 
+  it('players draw by tapping their icon; deck count drops; hands viewable only after everyone drew', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    expect(screen.getByText('49 left')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Player 1: 5 cards' })).toBeInTheDocument();
+    // not everyone has drawn yet: tapping a drawn player does not reveal a hand
+    await user.click(screen.getByRole('button', { name: 'Player 1: 5 cards' }));
+    expect(screen.queryByRole('group', { name: 'Your cards' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
+    expect(screen.getByText('44 left')).toBeInTheDocument();
+    expect(screen.getByText('Tap a player to see their cards')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Player 1: 5 cards' }));
+    const hand1 = within(screen.getByRole('group', { name: 'Your cards' })).getAllByRole('button');
+    expect(hand1).toHaveLength(5);
+    const names1 = hand1.map((c) => c.getAttribute('aria-label'));
+    await user.click(screen.getByRole('button', { name: 'Player 2: 5 cards' }));
+    const hand2 = within(screen.getByRole('group', { name: 'Your cards' })).getAllByRole('button');
+    const names2 = hand2.map((c) => c.getAttribute('aria-label'));
+    expect(names2.some((n) => names1.includes(n))).toBe(false); // different players never share a card
+    // tapping the selected player again hides the hand
+    await user.click(screen.getByRole('button', { name: 'Player 2: 5 cards' }));
+    expect(screen.queryByRole('group', { name: 'Your cards' })).toBeNull();
+  });
+
+  it('single player, 54 cards: deck empties; pick, switch and put back', async () => {
+    const user = userEvent.setup();
+    setup();
+    screen.getByRole('slider', { name: 'Players' }).focus();
+    await user.keyboard('{Home}');
+    screen.getByRole('slider', { name: 'Cards each' }).focus();
+    await user.keyboard('{End}');
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    expect(screen.getByText('Deck is empty')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Player 1: 54 cards' }));
+    const cards = within(screen.getByRole('group', { name: 'Your cards' })).getAllByRole('button');
+    expect(cards).toHaveLength(54);
     await user.click(cards[1]);
     expect(cards[1]).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByText('Tap a card to pick it out')).toBeNull();
-    expect(status()).toContain('picked out');
-
     await user.click(cards[3]);
     expect(cards[1]).toHaveAttribute('aria-pressed', 'false');
     expect(cards[3]).toHaveAttribute('aria-pressed', 'true');
-    expect(cards.filter((c) => c.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
-
     await user.click(cards[3]);
-    expect(cards[3]).toHaveAttribute('aria-pressed', 'false');
+    expect(cards.filter((c) => c.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
     expect(status()).toContain('back in your hand');
-    expect(screen.getByText('Tap a card to pick it out')).toBeInTheDocument();
   });
 
   it('hand is keyboard operable (arrows move, Enter picks, Escape puts back)', async () => {
     const user = userEvent.setup();
     setup();
     await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
+    await user.click(screen.getByRole('button', { name: 'Player 1: 5 cards' }));
     const cards = within(screen.getByRole('group', { name: 'Your cards' })).getAllByRole('button');
     cards[0].focus();
     await user.keyboard('{ArrowRight}{Enter}');
@@ -66,35 +110,32 @@ describe('App flow', () => {
     expect(cards[1]).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('restart asks for confirmation, can be cancelled, and redeals', async () => {
+  it('restart asks for confirmation, can be cancelled, and resets to a full deck', async () => {
     const user = userEvent.setup();
     setup();
     await user.click(screen.getByRole('button', { name: 'Start' }));
-    const first = within(screen.getByRole('group', { name: 'Your cards' })).getAllByRole('button')[0];
-    await user.click(first);
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    expect(screen.getByText('49 left')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Restart' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(first).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('49 left')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Restart' }));
     await user.click(screen.getByRole('dialog').querySelector('.primary') as HTMLElement);
-    const again = within(screen.getByRole('group', { name: 'Your cards' })).getAllByRole('button');
-    expect(again).toHaveLength(5);
-    again.forEach((c) => expect(c).toHaveAttribute('aria-pressed', 'false'));
+    expect(screen.getByText('54 left')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Player 1: Draw' })).toBeInTheDocument();
   });
 
-  it('switching language mid-session keeps the focused card and updates names', async () => {
+  it('switching language mid-game keeps drawn state and updates names', async () => {
     const user = userEvent.setup();
     setup();
     await user.click(screen.getByRole('button', { name: 'Start' }));
-    const cards = within(screen.getByRole('group', { name: 'Your cards' })).getAllByRole('button');
-    await user.click(cards[2]);
-    const before = cards[2].getAttribute('aria-label');
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
     await user.click(screen.getByRole('button', { name: '中文' }));
     expect(document.documentElement.lang).toBe('zh-CN');
-    expect(screen.getByRole('group', { name: '你的手牌' })).toBeInTheDocument();
-    expect(cards[2]).toHaveAttribute('aria-pressed', 'true');
-    expect(cards[2].getAttribute('aria-label')).not.toBe(before);
+    expect(screen.getByRole('button', { name: '玩家 1: 5 张牌' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '玩家 2: 抽牌' })).toBeInTheDocument();
+    expect(screen.getByText('剩 49 张')).toBeInTheDocument();
   });
 });

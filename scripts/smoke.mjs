@@ -37,6 +37,14 @@ async function tapCard(page, i, tag) {
   await page.mouse.click(pt.x, pt.y);
 }
 
+/** Sets players reel (first slider) and cards reel (second slider) via keyboard keys. */
+async function setReels(page, playersKey, cardsKey) {
+  await page.locator('[role=slider]').nth(0).focus();
+  await page.keyboard.press(playersKey);
+  await page.locator('[role=slider]').nth(1).focus();
+  await page.keyboard.press(cardsKey);
+}
+
 async function layoutProblems(page, tag) {
   const p = await page.evaluate(() => {
     const w = innerWidth, h = innerHeight, out = [];
@@ -71,9 +79,29 @@ async function run(browser, url, label, { network }) {
       if (!(await page.getByRole('button', { name: startText, exact: true }).isVisible())) fail(`${tag}: Start missing`);
       await layoutProblems(page, `${tag} home`);
       await page.getByRole('button', { name: startText, exact: true }).click();
+      await page.waitForSelector('.player');
+      if ((await page.locator('.player').count()) !== 2) fail(`${tag}: expected 2 player icons`);
+      if ((await page.locator('.hcard').count()) !== 0) fail(`${tag}: cards must not be drawn automatically`);
+      await layoutProblems(page, `${tag} play (before draw)`);
+      const left = async () => (await page.locator('.deck-left').textContent()).replace(/\D+/g, '');
+      if ((await left()) !== '54') fail(`${tag}: deck should start with 54, got ${await left()}`);
+      await page.locator('.player').nth(0).click();
+      await page.waitForTimeout(250);
+      await layoutProblems(page, `${tag} mid-flight`);
+      await page.waitForTimeout(1700);
+      if ((await left()) !== '49') fail(`${tag}: deck should show 49 after one draw, got ${await left()}`);
+      await page.locator('.player').nth(0).click(); // not everyone drew yet -> no hand
+      await page.waitForTimeout(200);
+      if ((await page.locator('.hcard').count()) !== 0) fail(`${tag}: hand shown before everyone drew`);
+      await page.locator('.player').nth(1).click();
+      await page.waitForTimeout(1900);
+      if ((await left()) !== '44') fail(`${tag}: deck should show 44, got ${await left()}`);
+      await layoutProblems(page, `${tag} all drawn`);
+      await page.locator('.player').nth(0).click();
       await page.waitForSelector('.hcard');
+      await page.waitForTimeout(1500);
       if ((await page.locator('.hcard').count()) !== 5) fail(`${tag}: expected 5 cards in hand`);
-      await page.waitForTimeout(1500); // deal animation
+      const hand1 = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
       await layoutProblems(page, `${tag} hand`);
       await tapCard(page, 1, tag);
       await page.waitForTimeout(700);
@@ -85,6 +113,11 @@ async function run(browser, url, label, { network }) {
       await tapCard(page, 3, tag);
       await page.waitForTimeout(100);
       if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 0) fail(`${tag}: card not put back`);
+      await page.locator('.player').nth(1).click();
+      await page.waitForTimeout(1500);
+      const hand2 = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+      if (hand2.length !== 5 || hand2.some((n) => hand1.includes(n))) fail(`${tag}: players must hold different cards`);
+      await layoutProblems(page, `${tag} player 2 hand`);
       // restart dialog fits, then cancel via Escape
       await page.locator('.play-bar .btn').last().click();
       await page.waitForSelector('[role=dialog]');
@@ -100,11 +133,14 @@ async function run(browser, url, label, { network }) {
   const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 375, height: 667 } });
   const page = await ctx.newPage();
   await page.goto(url);
-  await page.locator('[role=slider]').focus();
-  await page.keyboard.press('End');
-  const val = await page.locator('[role=slider]').getAttribute('aria-valuenow');
+  await setReels(page, 'Home', 'End');
+  const val = await page.locator('[role=slider]').nth(1).getAttribute('aria-valuenow');
   if (val !== '54') fail(`${label}: End key gave ${val}`);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.locator('.player').first().click();
+  await page.waitForTimeout(2500);
+  if ((await page.locator('.deck-left').textContent()) !== 'Deck is empty') fail(`${label}: deck should be empty after drawing 54`);
+  await page.locator('.player').first().click();
   await page.waitForSelector('.hcard');
   await page.waitForTimeout(2200);
   const labels = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
@@ -114,14 +150,16 @@ async function run(browser, url, label, { network }) {
   await page.waitForTimeout(700);
   if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 1) fail(`${label}: 54-card focus failed`);
   await ctx.close();
-  // 54 cards must fit every viewport
+  // a single player holding 54 cards must fit every viewport
   for (const [w, h] of VIEWPORTS) {
     const c2 = await browser.newContext({ locale: 'en-US', viewport: { width: w, height: h }, hasTouch: true });
     const p2 = await c2.newPage();
     await p2.goto(url);
-    await p2.locator('[role=slider]').focus();
-    await p2.keyboard.press('End');
+    await setReels(p2, 'Home', 'End');
     await p2.getByRole('button', { name: 'Start', exact: true }).click();
+    await p2.locator('.player').first().click();
+    await p2.waitForTimeout(2500);
+    await p2.locator('.player').first().click();
     await p2.waitForSelector('.hcard');
     await p2.waitForTimeout(2200);
     await layoutProblems(p2, `${label} 54 cards ${w}x${h}`);

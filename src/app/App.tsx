@@ -1,33 +1,48 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { DeckPile } from '../components/DeckPile';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Background } from '../components/Background';
-import { Gear } from '../components/Gear';
-import { Gauge } from '../components/Gauge';
-import { Hand } from '../components/Hand';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { NumberReel } from '../components/NumberReel';
+import { DeckPile } from '../components/DeckPile';
+import { Flight } from '../components/Flight';
+import { Gauge } from '../components/Gauge';
+import { Gear } from '../components/Gear';
+import { Hand } from '../components/Hand';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
-import { createSession, toggleFocus } from '../core/session';
+import { NumberReel } from '../components/NumberReel';
+import { PlayerBadge } from '../components/PlayerBadge';
+import { createSession, maxPerPlayer, toggleFocus } from '../core/session';
 import type { Session } from '../core/types';
 import { useI18n } from '../i18n';
 import { DEFAULT_MODE_ID, getMode, listModes } from '../modes/registry';
 
+const DEFAULT_PLAYERS = 2;
 const DEFAULT_COUNT = 5;
 
+type FlightState = { player: number; from: DOMRect; to: DOMRect };
+
+const canAnimate = () =>
+  typeof Element !== 'undefined' &&
+  typeof Element.prototype.animate === 'function' &&
+  !(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
 export function App() {
-  const { t, locale } = useI18n();
+  const { t, tn, fmt, locale } = useI18n();
   const [modeId, setModeId] = useState(DEFAULT_MODE_ID);
+  const [players, setPlayers] = useState(DEFAULT_PLAYERS);
   const [count, setCount] = useState(DEFAULT_COUNT);
   const [session, setSession] = useState<Session | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const deckRef = useRef<HTMLDivElement>(null);
+  const [drawn, setDrawn] = useState<boolean[]>([]);
+  const [landed, setLanded] = useState(0);
+  const [flight, setFlight] = useState<FlightState | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const [focus, setFocus] = useState<number | null>(null);
-  const [dealt, setDealt] = useState(false);
-  const [deal, setDeal] = useState(0); // bumps on every new deal so the hand remounts
+  const [confirming, setConfirming] = useState(false);
   const [announce, setAnnounce] = useState('');
-  const onDealt = useCallback(() => setDealt(true), []);
+  const deckRef = useRef<HTMLDivElement>(null);
+  const badges = useRef<Array<HTMLButtonElement | null>>([]);
 
   const mode = getMode(modeId)!;
+  const deckSize = useMemo(() => mode.createDeck().length, [mode]);
+  const maxCards = maxPerPlayer(mode, players, deckSize);
 
   // Theme comes from mode configuration only.
   useEffect(() => {
@@ -35,28 +50,71 @@ export function App() {
     for (const [k, v] of Object.entries(mode.theme)) root.style.setProperty(k, v);
   }, [mode]);
 
-  const start = () => {
-    setSession(createSession(getMode, modeId, count));
+  const resetPlay = () => {
+    setDrawn([]);
+    setLanded(0);
+    setFlight(null);
+    setViewing(null);
     setFocus(null);
-    setDealt(false);
     setAnnounce('');
-    setDeal((d) => d + 1);
+  };
+  const start = () => {
+    const s = createSession(getMode, modeId, players, count);
+    resetPlay();
+    setSession(s);
+    setDrawn(Array(s.players).fill(false));
   };
   const home = () => {
     setSession(null);
     setConfirming(false);
-    setFocus(null);
-  };
-  const toggle = (i: number) => {
-    const next = toggleFocus(focus, i);
-    setFocus(next);
-    const label = mode.cardLabel(session!.cards[next ?? i], locale);
-    setAnnounce(t(next === null ? 'hand.putBack' : 'hand.picked', { label }));
+    resetPlay();
   };
   const chooseMode = (id: string) => {
     setSession(null);
     setModeId(id);
-    setCount((c) => Math.min(c, getMode(id)!.maxDraw));
+    const m = getMode(id)!;
+    setPlayers((p) => Math.min(Math.max(p, m.minPlayers), m.maxPlayers));
+  };
+  const changePlayers = (p: number) => {
+    setPlayers(p);
+    setCount((c) => Math.min(c, maxPerPlayer(mode, p, deckSize)));
+  };
+
+  const commitDraw = useCallback(
+    (p: number) => {
+      setDrawn((d) => d.map((x, i) => x || i === p));
+      setLanded(0);
+      setFlight(null);
+      setAnnounce(t('play.drew', { player: t('player.name', { n: fmt(p + 1) }), cards: tn('dial', session?.perPlayer ?? 0) }));
+    },
+    [t, tn, fmt, session],
+  );
+
+  const allDrawn = drawn.length > 0 && drawn.every(Boolean);
+
+  const onPlayer = (p: number) => {
+    if (!session || flight) return;
+    if (!drawn[p]) {
+      const deck = deckRef.current?.getBoundingClientRect();
+      const icon = badges.current[p]?.getBoundingClientRect();
+      if (canAnimate() && deck && icon && deck.width > 0 && icon.width > 0) setFlight({ player: p, from: deck, to: icon });
+      else commitDraw(p);
+    } else if (allDrawn) {
+      const next = viewing === p ? null : p;
+      setViewing(next);
+      setFocus(null);
+      setAnnounce(next === null ? '' : t('play.viewing', { player: t('player.name', { n: fmt(p + 1) }), cards: tn('dial', session.perPlayer) }));
+    } else {
+      setAnnounce(t('play.waiting'));
+    }
+  };
+
+  const toggle = (i: number) => {
+    const next = toggleFocus(focus, i);
+    setFocus(next);
+    const hand = session!.hands[viewing!];
+    const label = mode.cardLabel(hand[next ?? i], locale);
+    setAnnounce(t(next === null ? 'hand.putBack' : 'hand.picked', { label }));
   };
 
   let body;
@@ -78,7 +136,28 @@ export function App() {
             </button>
           ))}
         </div>
-        <NumberReel value={count} min={mode.minDraw} max={mode.maxDraw} onChange={setCount} />
+        <div className="reels">
+          <NumberReel
+            value={players}
+            min={mode.minPlayers}
+            max={mode.maxPlayers}
+            onChange={changePlayers}
+            label={t('players.label')}
+            incLabel={t('players.inc')}
+            decLabel={t('players.dec')}
+            valueText={(n) => t(n === 1 ? 'players.one' : 'players.other', { n: fmt(n) })}
+          />
+          <NumberReel
+            value={count}
+            min={mode.minDraw}
+            max={maxCards}
+            onChange={setCount}
+            label={t('dial.label')}
+            incLabel={t('dial.inc')}
+            decLabel={t('dial.dec')}
+            valueText={(n) => tn('dial', n)}
+          />
+        </div>
         <button type="button" className="btn primary big start" onClick={start}>
           <svg className="start-gear" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
             <g fill="currentColor" style={{ ['--gear-hole' as string]: 'transparent' }}><Gear cx={50} cy={50} r={46} teeth={10} hole={0.35} /></g>
@@ -88,25 +167,62 @@ export function App() {
       </main>
     );
   } else {
-    const labels = session.cards.map((c) => mode.cardLabel(c, locale));
+    const dealtCount = drawn.filter(Boolean).length * session.perPlayer;
+    const remaining = Math.max(0, session.deckSize - dealtCount - landed);
+    const showHand = allDrawn && viewing !== null;
+    const hand = showHand ? session.hands[viewing!] : [];
     body = (
       <main className="screen play">
-        <div className="play-bar">
-          <button type="button" className="btn" onClick={home}>{t('action.home')}</button>
-          <DeckPile ref={deckRef} remaining={dealt ? 0 : session.cards.length} />
-          <button type="button" className="btn" onClick={() => setConfirming(true)}>{t('action.restart')}</button>
+        <div className="play-head">
+          <div className="play-bar">
+            <button type="button" className="btn" onClick={home}>{t('action.home')}</button>
+            <DeckPile ref={deckRef} remaining={remaining} />
+            <button type="button" className="btn" onClick={() => setConfirming(true)}>{t('action.restart')}</button>
+          </div>
+          <div className="players" role="group" aria-label={t('players.label')}>
+            {session.hands.map((_, p) => (
+              <PlayerBadge
+                key={p}
+                ref={(el) => {
+                  badges.current[p] = el;
+                }}
+                index={p}
+                drawn={drawn[p] ? session.perPlayer : null}
+                selected={viewing === p}
+                busy={flight !== null}
+                onClick={() => onPlayer(p)}
+              />
+            ))}
+          </div>
         </div>
-        <Hand
-          key={deal}
-          cards={session.cards}
-          labels={labels}
-          focus={focus}
-          onToggle={toggle}
-          onClear={() => setFocus(null)}
-          deckRef={deckRef}
-          onDealt={onDealt}
-        />
+        {showHand ? (
+          <Hand
+            key={`${viewing}`}
+            cards={hand}
+            labels={hand.map((c) => mode.cardLabel(c, locale))}
+            focus={focus}
+            onToggle={toggle}
+            onClear={() => setFocus(null)}
+            getOrigin={() => badges.current[viewing!]?.getBoundingClientRect() ?? null}
+          />
+        ) : (
+          <div className="table">
+            <div className="hint-panel">
+              <span>{allDrawn ? t('play.hintView') : t('play.hintDraw')}</span>
+            </div>
+          </div>
+        )}
         <div className="sr-only" role="status" aria-live="polite">{announce}</div>
+        {flight && (
+          <Flight
+            key={flight.player}
+            from={flight.from}
+            to={flight.to}
+            count={session.perPlayer}
+            onLand={(w) => setLanded((l) => l + w)}
+            onDone={() => commitDraw(flight.player)}
+          />
+        )}
         {confirming && (
           <ConfirmDialog
             message={t('confirm.restart')}
@@ -125,13 +241,13 @@ export function App() {
 
   return (
     <>
-    <Background />
-    <div className="shell">
-      <div className="topbar">
-        <LanguageSwitcher />
+      <Background />
+      <div className="shell">
+        <div className="topbar">
+          <LanguageSwitcher />
+        </div>
+        {body}
       </div>
-      {body}
-    </div>
     </>
   );
 }

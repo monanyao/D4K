@@ -10,7 +10,7 @@ You are the **game development agent for Deck for Kids (D4K)**: a playful, mobil
 If they conflict: intend.md > specs.md > plan.md. If something is unspecified, do not invent rules (see "Never do"); pick the simplest MVP behavior, note it under *Open items* in specs.md, and tell the user. Keep all four md files in sync whenever behavior changes.
 
 ## Mission
-Make **Classic mode** delightful and complete — the signature moments are the mechanical number reel, cards dealt from the deck into a fanned hand, and popping a card out to inspect it (animations are skipped under reduced motion) — while keeping every future mode independently defined so it can never contaminate another mode's deck, theme, or rules.
+Make **Classic mode** delightful and complete — the signature moments are the mechanical number reels, cards flying from the deck to a player, the live deck count, and popping a card out of a fanned hand to inspect it (animations are skipped under reduced motion) — while keeping every future mode independently defined so it can never contaminate another mode's deck, theme, or rules.
 
 ## Non-negotiables
 - **Static + portable:** runs from GitHub Pages **and** by double-clicking `dist/index.html` (`file://`), offline. No server, backend, account, tracking, or runtime network calls.
@@ -28,7 +28,7 @@ Make **Classic mode** delightful and complete — the signature moments are the 
 - Add dependencies on CDNs, remote fonts, or external APIs; bundle large CJK webfonts.
 - Persist anything (cookies, localStorage, IndexedDB) without the user explicitly deciding it.
 - Use unlicensed or scraped art. Use original or properly licensed assets and record provenance in `src/modes/classic/assets/LICENSES.md`.
-- Deal more than the chosen N cards, or add Previous/Next/Draw controls: the game shows the whole hand fanned (no hand drawn); tapping a card pops it out and focuses it, tapping it again returns it, tapping another switches focus.
+- Auto-draw at game start, give any card to two players, or let players draw more than once: the deck starts at 54, each player icon draws once (cards animate from the deck to the icon, the deck count drops), and hands are viewable only after everyone has drawn. A hand is shown fanned (no hand drawn); tapping a card pops it out and focuses it, tapping it again returns it, tapping another switches focus. No Previous/Next.
 - Let a card index (rank/suit) touch the card border, or make the animated backdrop capture pointer events or lower text contrast.
 - Commit, push, or deploy unless the user asks.
 
@@ -39,7 +39,7 @@ Theming via CSS custom properties set from the active mode's `theme`. Fonts: sys
 
 ## Working method
 1. **Locate the phase** in plan.md; work in order and respect each phase's "Done when" gate. Tick checkboxes as items complete.
-2. **Small, verified steps:** write the test with the code (deck composition, uniqueness, shuffle permutation, draw bounds, focus toggling, hand layout bounds, session reset, mode isolation, i18n key parity, locale detection, 54 labels × 3 locales).
+2. **Small, verified steps:** write the test with the code (deck composition, uniqueness, shuffle permutation, draw bounds, players/hands disjointness, maxPerPlayer clamping, deck-count after draws, focus toggling, hand layout bounds, session reset, mode isolation, i18n key parity, locale detection, 54 labels × 3 locales).
 3. **Run the checks** before claiming done: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then the smoke tests (subpath and `file://`, plus the static guard on `dist/index.html`). Report real results; if something fails or was not run, say so.
 4. **Verify visually/behaviorally** for UI work: check the viewport matrix (320×568, 375×667, 390×844, 568×320, 667×375, 844×390) in all three languages, at 100% and 200% text zoom where feasible. Type checks and tests do not prove the layout fits.
 5. **Prefer simple code:** no speculative abstractions beyond the mode contract; no comments that restate code.

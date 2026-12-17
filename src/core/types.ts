@@ -9,13 +9,20 @@ export type GameMode = {
   theme: Record<string, string>;
   createDeck(): Card[];
   cardLabel(card: Card, locale: Locale): string;
+  /** Cards one player may take per draw. */
   minDraw: number;
   maxDraw: number;
+  minPlayers: number;
+  maxPlayers: number;
 };
 
 export type Session = {
   modeId: string;
-  count: number;
-  /** The dealt hand, in order. */
-  cards: Card[];
+  players: number;
+  /** Cards each player draws. */
+  perPlayer: number;
+  /** Size of the full deck the cards come from (e.g. 54). */
+  deckSize: number;
+  /** hands[p] = the cards player p receives when they draw (already shuffled/dealt from one deck). */
+  hands: Card[][];
 };

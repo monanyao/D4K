@@ -1,8 +1,16 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react';
-import { useI18n } from '../i18n';
 import { Gear } from './Gear';
 
-type Props = { value: number; min: number; max: number; onChange: (v: number) => void };
+type Props = {
+  value: number;
+  min: number;
+  max: number;
+  onChange: (v: number) => void;
+  label: string;
+  incLabel: string;
+  decLabel: string;
+  valueText: (n: number) => string;
+};
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 // Ones wheel repeats 0–9 so rolling 9 → 0 keeps spinning in one direction (odometer carry).
@@ -23,8 +31,7 @@ function Wheel({ digits, index, dimZero }: { digits: number[]; index: number; di
 }
 
 /** Steampunk mechanical number reel: two brass digit drums. Drag/scroll, keyboard, and +/− buttons. */
-export function NumberReel({ value, min, max, onChange }: Props) {
-  const { t, tn } = useI18n();
+export function NumberReel({ value, min, max, onChange, label, incLabel, decLabel, valueText }: Props) {
   const drag = useRef<{ lastY: number; acc: number } | null>(null);
   const windowRef = useRef<HTMLDivElement>(null);
 
@@ -70,10 +77,7 @@ export function NumberReel({ value, min, max, onChange }: Props) {
   const kick = { transform: `rotate(${value * 24}deg)` } as CSSProperties;
 
   return (
-    <div className="dial" role="group" aria-label={t('dial.label')}>
-      <button type="button" className="btn round" onClick={() => set(value - 1)} disabled={value <= min} aria-label={t('dial.dec')}>
-        −
-      </button>
+    <div className="dial" role="group" aria-label={label}>
       <div className="reel-wrap">
         <div className="reel">
           <svg className="reel-gear g1" viewBox="0 0 100 100" aria-hidden="true" style={kick}>
@@ -91,11 +95,11 @@ export function NumberReel({ value, min, max, onChange }: Props) {
             className="windows"
             role="slider"
             tabIndex={0}
-            aria-label={t('dial.label')}
+            aria-label={label}
             aria-valuemin={min}
             aria-valuemax={max}
             aria-valuenow={value}
-            aria-valuetext={tn('dial', value)}
+            aria-valuetext={valueText(value)}
             onKeyDown={onKeyDown}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -103,17 +107,18 @@ export function NumberReel({ value, min, max, onChange }: Props) {
             onPointerCancel={endDrag}
             onWheel={onWheel}
           >
-            <Wheel digits={TENS} index={Math.floor(value / 10)} dimZero />
+            {max >= 10 && <Wheel digits={TENS} index={Math.floor(value / 10)} dimZero />}
             <Wheel digits={ONES} index={value} />
             <div className="pointer left" aria-hidden="true" />
             <div className="pointer right" aria-hidden="true" />
           </div>
-          <div className="plate" aria-hidden="true">{t('dial.label')}</div>
+          <div className="plate" aria-hidden="true">{label}</div>
         </div>
       </div>
-      <button type="button" className="btn round" onClick={() => set(value + 1)} disabled={value >= max} aria-label={t('dial.inc')}>
-        +
-      </button>
+      <div className="reel-btns">
+        <button type="button" className="btn round" onClick={() => set(value - 1)} disabled={value <= min} aria-label={decLabel}>−</button>
+        <button type="button" className="btn round" onClick={() => set(value + 1)} disabled={value >= max} aria-label={incLabel}>+</button>
+      </div>
     </div>
   );
 }

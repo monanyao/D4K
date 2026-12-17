@@ -10,14 +10,18 @@ Build **Deck for Kids (D4K)**, a playful, mobile-first card experience for child
 
 **Languages:** The UI ships in **English (en)**, **Simplified Chinese (zh-CN)**, and **Norwegian Bokmål (nb)**. English is the default and fallback. Adding a language later must not require touching game logic.
 
-**Gameplay assumption:** Since the rules for using the drawn cards are not yet defined, MVP play means selecting a number of cards, shuffling a standard 54-card deck, and revealing that many unique cards one at a time. Do not implement scoring, turns, timers, or win conditions until specified.
+**Gameplay assumption:** Since the rules for using the drawn cards are not yet defined, MVP play means choosing the **number of players (1–4)** and the **number of cards each player draws**, shuffling a standard 54-card deck, and letting each player draw that many unique cards from the shared deck. Players then look at each other's hands. Do not implement scoring, turns, timers, or win conditions until specified.
 
 ## 3. Experience and flow
-1. **Landing:** Show Deck for Kids branding, a **language switcher** (English / 中文 / Norsk, each labelled in its own language), a mode selector with **Classic** available and future modes visibly disabled or hidden, and a tactile **steampunk mechanical number reel** (brass odometer-style drums whose digits roll like a cash register or gas pump, with turning gears) to choose how many cards to take from the deck (integer **1–54**, default **5**). The number shown on the reel is the value; also provide − / + buttons. Show a prominent **Start** button.
-2. **Start:** Create a fresh shuffled Classic deck and take the selected number of cards without replacement. Enter the game view in place, with no full-page navigation. The cards are **dealt from a deck pile into the player's hand** with a short fly-and-flip animation.
-3. **Play (hand model):** All N cards are shown at once, **fanned out like a hand of cards held in the player's hand — but the hand itself is not drawn**. Cards overlap so every card shows at least its corner index; large hands wrap into several overlapped rows so every card stays reachable. **Touching a card pops it out of the hand** and presents it **focused** — large, centred in a focus area above the hand, with its name — and its slot in the hand is left empty. **Touching the focused card again puts it back** into the hand. **Touching another card in the hand switches the focus** (the previous card returns to the hand, the new one pops out). Only one card is focused at a time; there are no Previous/Next or Draw controls and no scoring. A **Home** control returns to setup; a **Restart** control reshuffles and redeals the same number after confirmation.
-4. **No end state:** The hand stays on screen until the player chooses Home or Restart; there is no forced completion screen. Never reveal a card that is not in the dealt hand, and never deal more than the selected number.
-5. **State:** Keep mode, selected count, the shuffled hand, and which card (if any) is focused in client-side memory. Reloading may reset the session in MVP; do not persist children's data.
+1. **Landing:** Show Deck for Kids branding on a riveted nameplate with gauges, a **language switcher** (English / 中文 / Norsk, each labelled in its own language), a mode selector with **Classic** available and future modes visibly disabled or hidden, and **two steampunk mechanical number reels** side by side (brass odometer-style drums whose digits roll like a cash register, with turning gears, each with − / + buttons): **Players (1–4, default 2)** and **Cards each (1 … ⌊54 ÷ players⌋, default 5)**. Raising the player count lowers the maximum cards each (and clamps the current value) so all players together never need more than 54 cards. Show a prominent **Start** button.
+2. **Start:** Create a fresh shuffled Classic deck of 54 cards, pre-assign each player a distinct hand of the chosen size, and enter the game view in place (no full-page navigation). **Nothing is drawn automatically.** The game view shows the **deck pile with its live count (starts at 54)**, one **player icon** per player (steampunk avatar with a number), and a hint to tap a player to draw.
+3. **Play:** 
+   - **Draw:** Tapping a player icon makes that player draw. An **animation shows cards leaving random spots of the deck pile and flying to that player's icon** (face down, staggered); the **deck count drops as the cards land** (e.g. 54 → 49 after a 5-card draw, so after two players drew 5 each the deck shows 44). The icon then shows the player's card count with a check mark. A player can draw only once per game; icons of players who already drew do nothing until everyone has drawn.
+   - **View hands:** After **all players have drawn**, tapping a player icon shows **that player's cards fanned out like a hand (the hand itself is not drawn)** — cards fly from the icon into the fan. Tapping another icon switches to that player's hand; tapping the selected icon again hides it. Cards overlap so every card shows at least its corner index; large hands wrap into several overlapped rows so every card stays reachable.
+   - **Pop out:** **Touching a card pops it out of the hand** and presents it **focused** — large, in a focus area above the hand, with its name — leaving its slot empty. **Touching the focused card again puts it back**; **touching another card switches the focus**. At most one card is focused. There are no Previous/Next controls.
+   - **Home** returns to setup; **Restart** (after confirmation) reshuffles, returns every card to the deck (count back to 54) and lets everyone draw again.
+4. **No end state:** The game stays on screen until the player chooses Home or Restart; there is no forced completion screen. Never show a card that was not drawn, never give two players (or one player twice) the same card, and never need more than 54 cards in total.
+5. **State:** Keep mode, players, cards-each, the pre-dealt hands, who has drawn, which player is being viewed, and which card (if any) is focused in client-side memory. Reloading may reset the session in MVP; do not persist children's data.
 
 ## 4. Mobile interaction contract
 - Fit all essential controls and the current card inside the **visual viewport**, including small phone sizes such as **320 × 568 CSS px** and landscape layouts. Account for safe-area insets and dynamic browser chrome using `100dvh` with a fallback.
@@ -25,6 +29,7 @@ Build **Deck for Kids (D4K)**, a playful, mobile-first card experience for child
 - The number reel must support **touch (vertical drag), mouse (drag and wheel), and keyboard**, with accessible − / + buttons as a fallback. Do not require precise dragging to select a value. Provide immediate visual (rolling digits, turning gears) and spoken value feedback.
 - The language switcher is reachable on landing and in the game view, fits without scrolling, and changes all visible text, accessible labels, live-region announcements, and `<html lang>` immediately without resetting the current session.
 - Use touch targets around **44 × 44 CSS px** or larger, clear focus indicators, readable text, and sufficient contrast. Avoid hover-only behavior.
+- Player icons are real buttons (≥ 44 px) with a printed number, not colour alone.
 - Disable gestures that interfere with interaction only on the reel itself; do not indiscriminately block browser accessibility gestures.
 - **Animations** (deal from deck, pop-out/put-back, reel roll) use transforms only (no layout shift), work from `file://`, are short (≲ 0.6 s per move, deal total ≲ 1.5 s) and are **skipped entirely (instant state changes) under `prefers-reduced-motion`**. They never block input or delay announcements.
 - No interaction may require scrolling, including setup, the hand (up to 54 cards), the focused card, and any confirmation dialog. Cards in a large hand may be narrower than 44 px, but each card must keep a tappable visible area, and keyboard operation covers every card.
@@ -87,13 +92,15 @@ type GameMode = {
   theme: Record<string, string>;
   createDeck(): Card[];        // new immutable-compatible deck per session
   cardLabel(card: Card, locale: Locale): string; // localized accessible name
-  minDraw: number;
+  minDraw: number;             // cards one player may draw
   maxDraw: number;
+  minPlayers: number;
+  maxPlayers: number;
 };
 ```
 
 - Register only implemented modes. The selector derives its options and allowed draw counts from the registry.
-- The session factory accepts a **mode ID**, calls only that mode's `createDeck()`, validates unique IDs and count limits, then performs a **Fisher–Yates shuffle** and takes the requested number of cards.
+- The session factory accepts a **mode ID**, the player count and cards-each, calls only that mode's `createDeck()`, validates unique IDs, player/count limits and `players × cardsEach ≤ deck size`, then performs one **Fisher–Yates shuffle** and slices consecutive, non-overlapping hands for the players.
 - Never use a global combined deck. On mode change, discard the previous session and apply the new theme and draw bounds.
 - Mode-specific assets, rules, and components remain inside their mode folder. Shared core code knows nothing about Classic suits or artwork.
 - Future modes can optionally provide a custom card renderer and rule controller without changing Classic behavior.
@@ -119,9 +126,9 @@ type GameMode = {
 - [ ] **Portable:** opening `dist/index.html` directly via `file://` (double-click) in Chrome, Edge, Firefox, and Safari works fully offline — all screens, all 3 languages, all 54 cards — with no console errors and no network requests.
 - [ ] Classic is selectable; future modes cannot accidentally start without a deck.
 - [ ] Classic contains exactly 54 unique cards: 52 standard cards and 2 Jokers.
-- [ ] The number reel selects every integer from 1 to 54 (digits roll mechanically, odometer-style); the selected number is visible and keyboard/touch/wheel accessible.
+- [ ] The two number reels select players 1–4 and cards each 1…⌊54 ÷ players⌋ (digits roll mechanically, odometer-style); values are visible and keyboard/touch/wheel accessible; changing players clamps cards each.
 - [ ] Starting a session draws exactly N distinct cards from Classic, never more than 54.
-- [ ] Start deals exactly N distinct cards from the deck into a fanned hand (animated; instant with reduced motion). Touching a card pops it out and focuses it; touching it again returns it; touching another card switches the focus; at most one card is focused; every card in a hand of 1–54 is reachable by touch and keyboard without scrolling.
+- [ ] Start deals nothing automatically: the deck shows 54 and every player has an icon. Tapping an icon animates cards from the deck to that player and lowers the deck count by cards-each (54 → 49 → 44 …, "Deck is empty" at 0). No card is ever held by two players. After all players drew, tapping icons shows each player's fanned hand (cards fly from the icon); touching a card pops it out and focuses it; touching it again returns it; touching another switches the focus; every card of a hand of 1–54 is reachable by touch and keyboard without scrolling. Animations are instant with reduced motion.
 - [ ] Theme switches through mode configuration, not scattered Classic-specific conditionals.
 - [ ] At 320 × 568, 375 × 667, and representative mobile landscape viewports, all interactions fit without page scrolling or clipped controls.
 - [ ] All three languages (en, zh-CN, nb) are selectable, translate every visible string and accessible label, and fit at 320 × 568 without scrolling or clipping; switching language mid-session keeps the current card and index.
@@ -133,8 +140,8 @@ type GameMode = {
 ## 10. Suggested delivery sequence
 1. Scaffold Vite/React/TypeScript, GitHub Pages workflow, responsive single-screen shell, and the i18n provider with en/zh-CN/nb catalogs.
 2. Implement mode registry and isolated Classic deck with unit tests.
-3. Build the accessible steampunk number-reel card-count selector and setup screen.
-4. Build the deck pile, deal animation, fanned hand with pop-out focus, and restart.
+3. Build the accessible steampunk number-reel selectors (players, cards each) and setup screen.
+4. Build the deck pile with live count, player icons, the deck-to-player draw animation, per-player fanned hands with pop-out focus, and restart.
 5. Apply the child-friendly Victorian Gothic steampunk art direction.
 6. Test small screens, accessibility, shuffle integrity, and production deployment.
 

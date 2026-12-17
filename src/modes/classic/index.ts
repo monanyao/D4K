@@ -11,4 +11,6 @@ export const classicMode: GameMode = {
   cardLabel: classicCardLabel,
   minDraw: 1,
   maxDraw: 54,
+  minPlayers: 1,
+  maxPlayers: 4,
 };

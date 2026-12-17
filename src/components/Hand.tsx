@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { computeLayout } from '../core/handLayout';
 import type { Card } from '../core/types';
 import { useI18n } from '../i18n';
@@ -11,14 +11,14 @@ type Props = {
   focus: number | null;
   onToggle: (i: number) => void;
   onClear: () => void;
-  deckRef: RefObject<HTMLDivElement | null>;
-  onDealt: () => void;
+  /** Where cards fly out from (the selected player's badge). */
+  getOrigin: () => DOMRect | null;
 };
 
 const FALLBACK = { w: 320, h: 400 };
 
 /** The dealt cards fanned like a hand (no hand drawn). Tap pops a card out to the focus area. */
-export function Hand({ cards, labels, focus, onToggle, onClear, deckRef, onDealt }: Props) {
+export function Hand({ cards, labels, focus, onToggle, onClear, getOrigin }: Props) {
   const { t } = useI18n();
   const table = useRef<HTMLDivElement>(null);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -33,9 +33,10 @@ export function Hand({ cards, labels, focus, onToggle, onClear, deckRef, onDealt
     if (!el) return;
     const r = el.getBoundingClientRect();
     setSize(r.width > 0 && r.height > 0 ? { w: r.width, h: r.height } : FALLBACK);
-    const d = deckRef.current?.getBoundingClientRect();
+    const d = getOrigin();
     if (d && d.width > 0) setDeck({ cx: d.left + d.width / 2 - r.left, cy: d.top + d.height / 2 - r.top, w: d.width });
-  }, [deckRef]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useLayoutEffect(() => {
     measure();
@@ -50,15 +51,12 @@ export function Hand({ cards, labels, focus, onToggle, onClear, deckRef, onDealt
   const stagger = Math.min(70, 900 / n);
   useEffect(() => {
     const id1 = requestAnimationFrame(() => requestAnimationFrame(() => setDealt(true)));
-    const id2 = window.setTimeout(() => {
-      setSettled(true);
-      onDealt();
-    }, 600 + stagger * n);
+    const id2 = window.setTimeout(() => setSettled(true), 600 + stagger * n);
     return () => {
       cancelAnimationFrame(id1);
       clearTimeout(id2);
     };
-  }, [n, stagger, onDealt]);
+  }, [n, stagger]);
 
   if (!size) return <div ref={table} className="table" />;
   const L = computeLayout(size.w, size.h, n);

@@ -1,6 +1,6 @@
 # Deck for Kids (D4K)
 
-A playful, mobile-first card game (Classic 54-card deck) in English, 中文 and Norsk, with a steampunk look. Roll the brass number reel to choose how many cards, press **Start**, and the cards are dealt into a fanned hand. Tap a card to pop it out, tap it again to put it back, or tap another card to switch.
+A playful, mobile-first card game (Classic 54-card deck) in English, 中文 and Norsk, with a steampunk look. Roll the two brass number reels to choose how many players (1–4) and how many cards each draws, press **Start**, then tap each player icon to draw — cards fly from the 54-card deck (watch the count drop). When everyone has drawn, tap a player to see their fanned hand; tap a card to pop it out, tap it again to put it back.
 
 - **Play online:** https://monanyao.github.io/D4K/
 - **Play offline / portable:** double-click **`index.html` in the repo root** (or `dist/index.html`) — it is the pre-built, self-contained game, no server needed. `npm run build` regenerates both. (`dev.html` is the *source* template for Vite; opening it directly shows a blank page.) CI also publishes `D4K-portable.zip` as a build artifact.
