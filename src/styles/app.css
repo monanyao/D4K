@@ -73,6 +73,8 @@ body { font-family: var(--font); color: var(--c-text); line-height: 1.35; backgr
   background: radial-gradient(circle at 35% 30%, #fff9, #7a5210 60%); box-shadow: 0 1px 1px #0008; top: calc(var(--cell) * 0.08); }
 .reel::before { left: calc(var(--cell) * 0.12); } .reel::after { right: calc(var(--cell) * 0.12); }
 .reel-gear { position: absolute; width: calc(var(--cell) * 0.9); height: calc(var(--cell) * 0.9); transition: transform 0.25s ease-out; pointer-events: none; z-index: -1; }
+.reel-gear > g { transform-box: fill-box; transform-origin: 50% 50%; animation: spin 14s linear infinite; }
+.reel-gear.g2 > g { animation-duration: 10s; animation-direction: reverse; }
 .reel-gear.g1 { left: calc(var(--cell) * -0.5); bottom: calc(var(--cell) * -0.25); }
 .reel-gear.g2 { right: calc(var(--cell) * -0.45); top: calc(var(--cell) * -0.3); width: calc(var(--cell) * 0.75); height: calc(var(--cell) * 0.75); }
 .windows { position: relative; display: flex; gap: calc(var(--cell) * 0.06); padding: calc(var(--cell) * 0.06); background: #2a1a0e; border: 3px solid var(--c-brass-dark);
@@ -187,5 +189,5 @@ body { font-family: var(--font); color: var(--c-text); line-height: 1.35; backgr
 
 @media (prefers-reduced-motion: reduce) {
   .puff { display: none; }
-  .cog, .needle, .start-gear { animation: none !important; }
+  .cog, .needle, .start-gear, .reel-gear > g { animation: none !important; }
 }

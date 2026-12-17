@@ -67,7 +67,7 @@ export function NumberReel({ value, min, max, onChange }: Props) {
     }
   };
 
-  const gearSpin = { transform: `rotate(${value * 24}deg)` } as CSSProperties;
+  const kick = { transform: `rotate(${value * 24}deg)` } as CSSProperties;
 
   return (
     <div className="dial" role="group" aria-label={t('dial.label')}>
@@ -76,7 +76,7 @@ export function NumberReel({ value, min, max, onChange }: Props) {
       </button>
       <div className="reel-wrap">
         <div className="reel">
-          <svg className="reel-gear g1" viewBox="0 0 100 100" aria-hidden="true" style={gearSpin}>
+          <svg className="reel-gear g1" viewBox="0 0 100 100" aria-hidden="true" style={kick}>
             <g fill="var(--c-brass)" stroke="var(--c-brass-dark)" strokeWidth="3" style={{ ['--gear-hole' as string]: '#2a1a0e' }}>
               <Gear cx={50} cy={50} r={46} teeth={12} hole={0.3} />
             </g>
