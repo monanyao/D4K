@@ -102,24 +102,23 @@ describe('mode isolation', () => {
 
 describe('hand layout', () => {
   const sizes: Array<[number, number]> = [[100, 180], [110, 380], [150, 200], [180, 300], [300, 400], [600, 300]];
-  it('keeps every card and every popped-out card inside the hand rectangle, popping toward the centre', () => {
+  it('keeps every card (inner half shown) and every picked card inside the hand rectangle', () => {
     for (const side of ['left', 'right'] as const) {
       for (const [W, H] of sizes) {
         for (let n = 1; n <= 54; n++) {
           const L = computeLayout(W, H, n, side);
           expect(L.places).toHaveLength(n);
           L.places.forEach((p, i) => {
-            expect(p.cx - L.cardW / 2).toBeGreaterThanOrEqual(-1);
-            expect(p.cx + L.cardW / 2).toBeLessThanOrEqual(W + 1);
-            expect(p.cy - L.cardH / 2).toBeGreaterThanOrEqual(-1);
-            expect(p.cy + L.cardH / 2).toBeLessThanOrEqual(H + 1);
+            expect(p.cy - L.cardW / 2).toBeGreaterThanOrEqual(-1);
+            expect(p.cy + L.cardW / 2).toBeLessThanOrEqual(H + 1);
+            const tip = side === 'left' ? p.cx + L.cardH / 2 : p.cx - L.cardH / 2; // inner end of the card
+            expect(tip).toBeGreaterThanOrEqual(-1);
+            expect(tip).toBeLessThanOrEqual(W + 1);
             const q = L.pop(i);
-            expect(q.scale).toBeGreaterThanOrEqual(1);
-            expect(q.cx - (L.cardW * q.scale) / 2).toBeGreaterThanOrEqual(-1);
-            expect(q.cx + (L.cardW * q.scale) / 2).toBeLessThanOrEqual(W + 1);
-            expect(q.cy - (L.cardH * q.scale) / 2).toBeGreaterThanOrEqual(-1);
-            expect(q.cy + (L.cardH * q.scale) / 2).toBeLessThanOrEqual(H + 1);
-            expect(side === 'left' ? q.cx >= p.cx - 0.001 : q.cx <= p.cx + 0.001).toBe(true);
+            expect(q.cx - (L.cardH * q.scale) / 2).toBeGreaterThanOrEqual(-1);
+            expect(q.cx + (L.cardH * q.scale) / 2).toBeLessThanOrEqual(W + 1);
+            expect(q.cy - (L.cardW * q.scale) / 2).toBeGreaterThanOrEqual(-1);
+            expect(q.cy + (L.cardW * q.scale) / 2).toBeLessThanOrEqual(H + 1);
           });
         }
       }

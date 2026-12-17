@@ -199,6 +199,7 @@ export function App() {
                         badges.current[p] = el;
                       }}
                       index={p}
+                      side={p % 2 === 0 ? 'left' : 'right'}
                       drawn={drawn[p] ? session.perPlayer : null}
                       busy={flight !== null}
                       onClick={() => onPlayer(p)}

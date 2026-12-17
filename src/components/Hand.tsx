@@ -96,11 +96,11 @@ export function Hand({ side, cards, labels, label, focus, onToggle, onClear, get
         let flip = 0;
         if (!dealt && deck) {
           const s = deck.w / L.cardW;
-          transform = `translate(${deck.cx - L.cardW / 2}px, ${deck.cy - L.cardH / 2}px) scale(${s})`;
+          transform = `translate(${deck.cx - L.cardW / 2}px, ${deck.cy - L.cardH / 2}px) rotate(0deg) scale(${s})`;
           flip = 180;
         } else if (isFocus) {
           const q = L.pop(i);
-          transform = `translate(${q.cx - L.cardW / 2}px, ${q.cy - L.cardH / 2}px) scale(${q.scale})`;
+          transform = `translate(${q.cx - L.cardW / 2}px, ${q.cy - L.cardH / 2}px) rotate(${q.angle}deg) scale(${q.scale})`;
         } else {
           transform = `translate(${p.cx - L.cardW / 2}px, ${p.cy - L.cardH / 2}px) rotate(${p.angle}deg)`;
         }

@@ -129,14 +129,19 @@ body { font-family: var(--font); color: var(--c-text); line-height: 1.35; backgr
 .side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: clamp(4px, 1.5vh, 10px); }
 .seat { flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: 2px; }
 .side.right .seat { flex-direction: row-reverse; }
-.seat-hand { position: relative; flex: 1 1 0; min-width: 0; align-self: stretch; }
+.seat-hand { position: relative; flex: 1 1 0; min-width: 0; align-self: stretch; overflow: hidden; }
 .seat-hand .table { position: absolute; inset: 0; width: auto; flex: none; }
-.player { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 54px; min-height: 44px; padding: 4px 3px; cursor: pointer; font: inherit; color: var(--c-text);
+.player { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 40px; min-height: 44px; padding: 4px 3px; cursor: pointer; font: inherit; color: var(--c-text);
   background: linear-gradient(#2d3d4b, #17212b); border: 3px solid var(--c-copper); border-radius: 12px; box-shadow: 0 3px 0 #0b1118; }
 .player:disabled { cursor: default; }
 .player .avatar { width: clamp(32px, 6vh, 46px); height: clamp(32px, 6vh, 46px); }
-.player-name { font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
-.player-status { font-size: 0.72rem; white-space: nowrap; color: #e9d9b0; }
+.player-text { display: flex; gap: 3px; }
+.player-name, .player-status { writing-mode: vertical-rl; font-size: 0.72rem; white-space: nowrap; }
+.player-name { font-weight: 700; }
+.player-status { color: #e9d9b0; }
+.player.left .avatar { transform: rotate(90deg); }
+.player.right .avatar { transform: rotate(-90deg); }
+.player.right .player-name, .player.right .player-status { transform: rotate(180deg); }
 .player.todo { animation: glow 1.6s ease-in-out infinite alternate; }
 .player.todo .player-status { color: #ffd98a; font-weight: 700; }
 .player:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }

@@ -6,10 +6,11 @@ const HATS = ['#b87333', '#2b7a73', '#8a3b6e', '#4d6a8c'];
 /** Steampunk player avatar: goggles + top hat. The number is printed on the badge (colour is never the only cue). */
 export const PlayerBadge = forwardRef<HTMLButtonElement, {
   index: number;
+  side: 'left' | 'right';
   drawn: number | null; // null = hasn't drawn yet, otherwise number of cards held
   busy: boolean;
   onClick: () => void;
-}>(function PlayerBadge({ index, drawn, busy, onClick }, ref) {
+}>(function PlayerBadge({ index, side, drawn, busy, onClick }, ref) {
   const { t, tn, fmt } = useI18n();
   const name = t('player.name', { n: fmt(index + 1) });
   const status = drawn === null ? t('player.draw') : tn('dial', drawn);
@@ -18,7 +19,7 @@ export const PlayerBadge = forwardRef<HTMLButtonElement, {
     <button
       ref={ref}
       type="button"
-      className={`player${drawn === null ? ' todo' : ''}`}
+      className={`player ${side}${drawn === null ? ' todo' : ''}`}
       aria-label={`${name}: ${status}`}
       title={`${name}: ${status}`}
       disabled={busy}
@@ -36,8 +37,10 @@ export const PlayerBadge = forwardRef<HTMLButtonElement, {
         <circle cx="52" cy="12" r="10" fill="var(--c-brass)" stroke="#1b0e04" strokeWidth="2" />
         <text x="52" y="12" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="700" fontFamily="Georgia, serif" fill="#1b0e04">{index + 1}</text>
       </svg>
-      <span className="player-name">{name}</span>
-      <span className="player-status">{drawn === null ? status : `✓ ${fmt(drawn)}`}</span>
+      <span className="player-text">
+        <span className="player-name">{name}</span>
+        <span className="player-status">{drawn === null ? status : `✓ ${fmt(drawn)}`}</span>
+      </span>
     </button>
   );
 });
