@@ -96,9 +96,10 @@ async function run(browser, url, label, { network }) {
       await page.locator('.player').nth(1).click();
       await page.waitForTimeout(1900);
       if ((await left()) !== '44') fail(`${tag}: deck should show 44, got ${await left()}`);
+      await page.waitForSelector('.hcard'); // all drawn -> last drawer's hand shown automatically
       await layoutProblems(page, `${tag} all drawn`);
       await page.locator('.player').nth(0).click();
-      await page.waitForSelector('.hcard');
+      await page.waitForTimeout(300);
       await page.waitForTimeout(1500);
       if ((await page.locator('.hcard').count()) !== 5) fail(`${tag}: expected 5 cards in hand`);
       const hand1 = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
@@ -119,7 +120,7 @@ async function run(browser, url, label, { network }) {
       if (hand2.length !== 5 || hand2.some((n) => hand1.includes(n))) fail(`${tag}: players must hold different cards`);
       await layoutProblems(page, `${tag} player 2 hand`);
       // restart dialog fits, then cancel via Escape
-      await page.locator('.play-bar .btn').last().click();
+      await page.locator('.toprow .row .btn').last().click();
       await page.waitForSelector('[role=dialog]');
       await layoutProblems(page, `${tag} dialog`);
       await page.keyboard.press('Escape');
@@ -140,8 +141,7 @@ async function run(browser, url, label, { network }) {
   await page.locator('.player').first().click();
   await page.waitForTimeout(2500);
   if ((await page.locator('.deck-left').textContent()) !== 'Deck is empty') fail(`${label}: deck should be empty after drawing 54`);
-  await page.locator('.player').first().click();
-  await page.waitForSelector('.hcard');
+  await page.waitForSelector('.hcard'); // everyone drew -> hand is presented automatically
   await page.waitForTimeout(2200);
   const labels = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   if (new Set(labels).size !== 54) fail(`${label}: expected 54 unique cards, got ${new Set(labels).size}`);
@@ -159,7 +159,6 @@ async function run(browser, url, label, { network }) {
     await p2.getByRole('button', { name: 'Start', exact: true }).click();
     await p2.locator('.player').first().click();
     await p2.waitForTimeout(2500);
-    await p2.locator('.player').first().click();
     await p2.waitForSelector('.hcard');
     await p2.waitForTimeout(2200);
     await layoutProblems(p2, `${label} 54 cards ${w}x${h}`);

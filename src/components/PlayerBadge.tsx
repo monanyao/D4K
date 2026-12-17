@@ -22,6 +22,7 @@ export const PlayerBadge = forwardRef<HTMLButtonElement, {
       className={`player${drawn === null ? ' todo' : ''}${selected ? ' selected' : ''}`}
       aria-pressed={drawn === null ? undefined : selected}
       aria-label={`${name}: ${status}`}
+      title={`${name}: ${status}`}
       disabled={busy}
       onClick={onClick}
     >
@@ -38,7 +39,7 @@ export const PlayerBadge = forwardRef<HTMLButtonElement, {
         <text x="52" y="12" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="700" fontFamily="Georgia, serif" fill="#1b0e04">{index + 1}</text>
       </svg>
       <span className="player-name">{name}</span>
-      <span className="player-status">{drawn === null ? status : `✓ ${status}`}</span>
+      <span className="player-status">{drawn === null ? status : `✓ ${fmt(drawn)}`}</span>
     </button>
   );
 });

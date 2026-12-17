@@ -1,6 +1,6 @@
 # Deck for Kids (D4K) — Implementation Plan
 
-**Status (2026-12-17):** Phases 0–5 implemented. Gameplay: two number reels (players 1–4, cards each) → Start shows the 54-card deck and one icon per player; tapping an icon animates random cards from the deck to that player (deck count drops, e.g. 54 → 49 → 44); after everyone drew, tapping icons shows each player's fanned hand with pop-out focus. Steampunk backdrop, gauges, nameplate. 28 unit/component tests and the browser smoke tests (file:// and `/D4K/`; 3 locales × 6 viewports; 54-card hand) are the verification suite. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, confirm live deployment of the latest commit.
+**Status (2026-12-17):** Phases 0–5 implemented. Gameplay: two number reels (players 1–4, cards each) → Start shows the 54-card deck and one icon per player; tapping an icon animates random cards from the deck to that player (deck count drops, e.g. 54 → 49 → 44); after everyone drew, the last drawer's fanned hand appears automatically and tapping icons switches players (pop-out focus works as before). Settings gear (top-right) replaces the language bar; player icons sit on the left/right sides. Steampunk backdrop, gauges, nameplate. 30 unit/component tests and the browser smoke tests (file:// and `/D4K/`; 3 locales × 6 viewports; 54-card hand) are the verification suite. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, confirm live deployment of the latest commit.
 
 Implementation notes: "lint" = `scripts/lint-boundaries.mjs` (core↔modes isolation) + `tsc --noEmit` (no ESLint yet). The portable bundle is produced by `scripts/postbuild.mjs` (inlines JS/CSS into one classic-script `dist/index.html`) and guarded by `scripts/check-dist.mjs`.
 
@@ -44,7 +44,9 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 - [x] App state machine (`home | play | end`), in-memory only; theme tokens applied from the mode.
 - [x] Two reels side by side: Players (1–4, one drum) and Cards each (1…⌊54÷players⌋, clamped when players change); −/+ below each.
 - [x] `NumberReel` component: two mechanical digit drums (odometer carry), vertical drag + wheel + keyboard (±1, ±10, Home/End) + −/+ buttons, `role=slider` with `aria-valuetext`, turning gears, container-query sizing, `touch-action:none` on the reel only.
-- [x] `LanguageSwitcher` (English / 中文 / Norsk), mode selector from registry, big **Start** button.
+- [x] `SettingsMenu`: gear button (top-right) + popover panel containing `LanguageSwitcher` (English / 中文 / Norsk); closes on pick / Escape / outside tap. No always-visible language bar.
+- [x] Mode selector from registry shares the top row with the gear; big **Start** button.
+- [x] Reel buttons: **+ above**, **− below** each reel.
 - [x] Reduced-motion handling for the reel.
 - [x] Component tests: every value 1–54 reachable via keyboard and buttons.
 
@@ -53,9 +55,9 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 ## Phase 4 — Play screen: deck, players, draw animation, hands
 - [x] `core/session.ts`: `createSession(lookup, modeId, players, perPlayer)` (one shuffle, disjoint hands), `maxPerPlayer`, validation; `GameMode` gains `minPlayers`/`maxPlayers`.
 - [x] `DeckPile` with live count (starts at 54, "Deck is empty" at 0); nothing is drawn automatically.
-- [x] `PlayerBadge` icons (avatar, number, name, status) — tap to draw; disabled during a flight.
+- [x] `PlayerBadge` icons (avatar, number, name, status) — tap to draw; disabled during a flight. Icons sit in left/right side columns, vertically centred (P1/P3 left, P2/P4 right), around the central table.
 - [x] `Flight`: cards leave random spots of the deck along randomized arcs to the player's icon (Web Animations API); deck count decreases as cards land; instant under reduced motion.
-- [x] After all players drew: tap icons to view each player's hand (cards fly from the icon); tap selected icon to hide; early taps announce "let everyone draw first".
+- [x] After all players drew: the last drawer's hand is shown automatically in hand format (cards fly from their icon); tap another icon to switch; tap the selected icon to hide; early taps announce "let everyone draw first".
 - [x] `core/handLayout.ts` + `Hand`: fanned/multi-row hand, pop-out focus, put back, switch, keyboard model, announcements.
 - [x] Home; Restart with confirm dialog (full reset to 54 cards, everyone undrawn).
 - [x] Tests: session/hands disjointness, reel clamping, draw → deck count, view rules, pop-out, keyboard, restart, language switch.

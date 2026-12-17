@@ -3,6 +3,7 @@ import type { Catalog } from './en';
 export const nb: Catalog = {
   'app.title': 'Kortstokk for barn',
   'app.tagline': 'Velg et tall og få kortene dine!',
+  'settings.title': 'Innstillinger',
   'lang.label': 'Språk',
   'lang.changed': 'Språk: {name}',
   'mode.label': 'Spillmodus',

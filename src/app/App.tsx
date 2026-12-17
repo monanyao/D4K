@@ -6,7 +6,7 @@ import { Flight } from '../components/Flight';
 import { Gauge } from '../components/Gauge';
 import { Gear } from '../components/Gear';
 import { Hand } from '../components/Hand';
-import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { SettingsMenu } from '../components/SettingsMenu';
 import { NumberReel } from '../components/NumberReel';
 import { PlayerBadge } from '../components/PlayerBadge';
 import { createSession, maxPerPlayer, toggleFocus } from '../core/session';
@@ -25,7 +25,7 @@ const canAnimate = () =>
   !(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 export function App() {
-  const { t, tn, fmt, locale } = useI18n();
+  const { t, tn, fmt, locale, announcement } = useI18n();
   const [modeId, setModeId] = useState(DEFAULT_MODE_ID);
   const [players, setPlayers] = useState(DEFAULT_PLAYERS);
   const [count, setCount] = useState(DEFAULT_COUNT);
@@ -82,12 +82,22 @@ export function App() {
 
   const commitDraw = useCallback(
     (p: number) => {
-      setDrawn((d) => d.map((x, i) => x || i === p));
+      const next = drawn.map((x, i) => x || i === p);
+      setDrawn(next);
       setLanded(0);
       setFlight(null);
-      setAnnounce(t('play.drew', { player: t('player.name', { n: fmt(p + 1) }), cards: tn('dial', session?.perPlayer ?? 0) }));
+      const name = t('player.name', { n: fmt(p + 1) });
+      const cards = tn('dial', session?.perPlayer ?? 0);
+      let msg = t('play.drew', { player: name, cards });
+      if (next.every(Boolean)) {
+        // everyone has drawn: present the last drawer's cards in hand format right away
+        setViewing(p);
+        setFocus(null);
+        msg += ` ${t('play.viewing', { player: name, cards })}`;
+      }
+      setAnnounce(msg);
     },
-    [t, tn, fmt, session],
+    [t, tn, fmt, session, drawn],
   );
 
   const allDrawn = drawn.length > 0 && drawn.every(Boolean);
@@ -121,6 +131,16 @@ export function App() {
   if (!session) {
     body = (
       <main className="screen home">
+        <div className="toprow">
+          <div className="modes" role="group" aria-label={t('mode.label')}>
+            {listModes().map((m) => (
+              <button key={m.id} type="button" className="btn chip" aria-pressed={m.id === modeId} onClick={() => chooseMode(m.id)}>
+                {t(m.nameKey as 'mode.classic')}
+              </button>
+            ))}
+          </div>
+          <SettingsMenu />
+        </div>
         <header className="brand">
           <div className="plaque">
             <Gauge />
@@ -129,13 +149,6 @@ export function App() {
           </div>
           <p className="tagline">{t('app.tagline')}</p>
         </header>
-        <div className="modes" role="group" aria-label={t('mode.label')}>
-          {listModes().map((m) => (
-            <button key={m.id} type="button" className="btn chip" aria-pressed={m.id === modeId} onClick={() => chooseMode(m.id)}>
-              {t(m.nameKey as 'mode.classic')}
-            </button>
-          ))}
-        </div>
         <div className="reels">
           <NumberReel
             value={players}
@@ -173,45 +186,54 @@ export function App() {
     const hand = showHand ? session.hands[viewing!] : [];
     body = (
       <main className="screen play">
-        <div className="play-head">
-          <div className="play-bar">
+        <div className="toprow">
+          <div className="row">
             <button type="button" className="btn" onClick={home}>{t('action.home')}</button>
-            <DeckPile ref={deckRef} remaining={remaining} />
             <button type="button" className="btn" onClick={() => setConfirming(true)}>{t('action.restart')}</button>
           </div>
-          <div className="players" role="group" aria-label={t('players.label')}>
-            {session.hands.map((_, p) => (
-              <PlayerBadge
-                key={p}
-                ref={(el) => {
-                  badges.current[p] = el;
-                }}
-                index={p}
-                drawn={drawn[p] ? session.perPlayer : null}
-                selected={viewing === p}
-                busy={flight !== null}
-                onClick={() => onPlayer(p)}
-              />
-            ))}
-          </div>
+          <SettingsMenu />
         </div>
-        {showHand ? (
-          <Hand
-            key={`${viewing}`}
-            cards={hand}
-            labels={hand.map((c) => mode.cardLabel(c, locale))}
-            focus={focus}
-            onToggle={toggle}
-            onClear={() => setFocus(null)}
-            getOrigin={() => badges.current[viewing!]?.getBoundingClientRect() ?? null}
-          />
-        ) : (
-          <div className="table">
-            <div className="hint-panel">
-              <span>{allDrawn ? t('play.hintView') : t('play.hintDraw')}</span>
+        <div className="deckrow">
+          <DeckPile ref={deckRef} remaining={remaining} />
+        </div>
+        <div className="arena">
+          {(['left', 'right'] as const).map((side) => (
+            <div key={side} className={`side ${side}`} role="group" aria-label={t('players.label')}>
+              {session.hands.map((_, p) =>
+                (p % 2 === 0) === (side === 'left') ? (
+                  <PlayerBadge
+                    key={p}
+                    ref={(el) => {
+                      badges.current[p] = el;
+                    }}
+                    index={p}
+                    drawn={drawn[p] ? session.perPlayer : null}
+                    selected={viewing === p}
+                    busy={flight !== null}
+                    onClick={() => onPlayer(p)}
+                  />
+                ) : null,
+              )}
             </div>
-          </div>
-        )}
+          ))}
+          {showHand ? (
+            <Hand
+              key={`${viewing}`}
+              cards={hand}
+              labels={hand.map((c) => mode.cardLabel(c, locale))}
+              focus={focus}
+              onToggle={toggle}
+              onClear={() => setFocus(null)}
+              getOrigin={() => badges.current[viewing!]?.getBoundingClientRect() ?? null}
+            />
+          ) : (
+            <div className="table">
+              <div className="hint-panel">
+                <span>{allDrawn ? t('play.hintView') : t('play.hintDraw')}</span>
+              </div>
+            </div>
+          )}
+        </div>
         <div className="sr-only" role="status" aria-live="polite">{announce}</div>
         {flight && (
           <Flight
@@ -243,10 +265,8 @@ export function App() {
     <>
       <Background />
       <div className="shell">
-        <div className="topbar">
-          <LanguageSwitcher />
-        </div>
         {body}
+        <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
       </div>
     </>
   );

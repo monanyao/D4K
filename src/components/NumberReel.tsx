@@ -78,6 +78,7 @@ export function NumberReel({ value, min, max, onChange, label, incLabel, decLabe
 
   return (
     <div className="dial" role="group" aria-label={label}>
+      <button type="button" className="btn round" onClick={() => set(value + 1)} disabled={value >= max} aria-label={incLabel}>+</button>
       <div className="reel-wrap">
         <div className="reel">
           <svg className="reel-gear g1" viewBox="0 0 100 100" aria-hidden="true" style={kick}>
@@ -115,10 +116,7 @@ export function NumberReel({ value, min, max, onChange, label, incLabel, decLabe
           <div className="plate" aria-hidden="true">{label}</div>
         </div>
       </div>
-      <div className="reel-btns">
-        <button type="button" className="btn round" onClick={() => set(value - 1)} disabled={value <= min} aria-label={decLabel}>−</button>
-        <button type="button" className="btn round" onClick={() => set(value + 1)} disabled={value >= max} aria-label={incLabel}>+</button>
-      </div>
+      <button type="button" className="btn round" onClick={() => set(value - 1)} disabled={value <= min} aria-label={decLabel}>−</button>
     </div>
   );
 }

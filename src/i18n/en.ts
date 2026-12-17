@@ -1,6 +1,7 @@
 export const en = {
   'app.title': 'Deck for Kids',
   'app.tagline': 'Pick a number and get your cards!',
+  'settings.title': 'Settings',
   'lang.label': 'Language',
   'lang.changed': 'Language: {name}',
   'mode.label': 'Game mode',

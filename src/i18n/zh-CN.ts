@@ -3,6 +3,7 @@ import type { Catalog } from './en';
 export const zhCN: Catalog = {
   'app.title': '儿童纸牌',
   'app.tagline': '选个数字，领取你的纸牌！',
+  'settings.title': '设置',
   'lang.label': '语言',
   'lang.changed': '语言：{name}',
   'mode.label': '游戏模式',

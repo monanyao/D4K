@@ -37,7 +37,7 @@ Card art is inlined (React SVG components or an inline SVG sprite) so a single H
 ```text
 src/
   app/          # App shell, screen state machine, providers
-  components/   # NumberReel, PlayerBadge, Flight, Hand, DeckPile, CardFace, CardBack, Background, Gauge, Gear, LanguageSwitcher, ConfirmDialog
+  components/   # NumberReel, PlayerBadge, Flight, Hand, DeckPile, CardFace, CardBack, Background, Gauge, Gear, SettingsMenu, LanguageSwitcher, ConfirmDialog
   core/         # shuffle.ts, session.ts, handLayout.ts, types.ts (mode-agnostic)
   i18n/         # en.ts, zh-CN.ts, nb.ts, index.ts (provider, useT, detectLocale, formatters)
   modes/
@@ -84,12 +84,12 @@ type Screen = 'home' | 'play';
 ## 4. Screens and behavior
 
 ### 4.1 Home (setup)
-- Branding: title on a riveted nameplate flanked by two animated pressure gauges, localized tagline, language switcher, mode selector (Classic enabled; no placeholder modes).
-- **Two number reels side by side** (§5): **Players** (1–4, default 2, single drum) and **Cards each** (1…`maxPerPlayer`, default 5, two drums). Each reel has its own − / + buttons below it. Changing players recomputes the cards-each maximum and clamps the value (e.g. 27 → 13 when going to 4 players).
+- Branding: title on a riveted nameplate flanked by two animated pressure gauges, localized tagline, mode selector (Classic enabled; no placeholder modes). There is **no language bar**: a **settings gear button** (48 px, top-right, `aria-expanded`/`aria-controls`) opens a popover panel ("Settings" → "Language" with English / 中文 / Norsk). The panel closes when a language is picked, on Escape (focus returns to the gear) or on an outside pointer-down; a global polite live region announces "Language: …". The top row of the Home screen holds the mode chips (left) and the gear (right).
+- **Two number reels side by side** (§5): **Players** (1–4, default 2, single drum) and **Cards each** (1…`maxPerPlayer`, default 5, two drums). Each reel has a **+ button above** and a **− button below** it (the button stack is part of the reel group). Changing players recomputes the cards-each maximum and clamps the value (e.g. 27 → 13 when going to 4 players).
 - **Start** button (copper pressure plate with a slowly turning gear) → `createSession` → screen `play` in place (no navigation, no history entries).
 
 ### 4.2 Play
-**Layout (top → bottom):** language switcher; bar with **Home**, the **deck pile** (small stack of card backs with a live "{n} left" caption, "Deck is empty" at 0) and **Restart**; a row of **player icons**; the table. In short landscape the bar and player icons form a left column and the table fills the rest.
+**Layout (top → bottom):** top row with **Home** and **Restart** (left) and the **settings gear** (right); a row with the **deck pile** (small stack of card backs with a live "{n} left" caption, "Deck is empty" at 0); then the **arena**: a **left side column**, the **table** (hint or hand) in the middle, and a **right side column**. The side columns hold the **player icons, vertically centred**: Player 1 and 3 on the left, Player 2 and 4 on the right (`p % 2 === 0` → left), so each side holds at most two icons and a 2-player game has one icon per side. Icons are compact (avatar + "Player n" + status, ≥ 44 px tall; the drawn status shows "✓ n" and the full text is in the `aria-label`/`title`). In short landscape the deck caption sits beside the pile; the arena keeps the same left/table/right structure.
 
 **Initial state:** nothing is drawn. Deck shows **54 left**. The table shows a dashed panel with the hint "Tap a player to draw cards". Each player icon (`PlayerBadge`: goggled steampunk avatar with a numbered badge, "Player n", and "Draw") pulses softly.
 
@@ -100,7 +100,7 @@ type Screen = 'home' | 'play';
 - With `prefers-reduced-motion` (or no Web Animations support) the draw is committed instantly.
 - Tapping an already-drawn player **before everyone has drawn** does nothing visible and announces "Let everyone draw first".
 
-**After all players have drawn:** the table hint becomes "Tap a player to see their cards". Tapping a player icon selects it (`aria-pressed`, highlighted) and shows that player's **fanned hand** (below); tapping another icon switches hands (focus cleared); tapping the selected icon again hides the hand.
+**After all players have drawn:** when the last flight lands, the app **automatically selects the last drawer and shows that player's fanned hand** (cards fly out of their icon) and announces it. Tapping another player icon switches hands (focus cleared); tapping the selected icon again hides the hand and shows the hint "Tap a player to see their cards".
 
 **Hand (per player)** — unchanged mechanics, new origin: cards **fly out of the selected player's icon** into the fan (stagger `min(70 ms, 900/N)`, flip face-up, ≈0.5 s `transform` transitions). The hand itself (fingers) is **not** drawn.
 - **Hand layout** (`core/handLayout.ts`, pure and unit-tested): the table is split into a **focus area** (top half, or left 40 % when `W > 1.5·H`) and a **hand area**. One tilted row (≤ ±12°, shallow arc) when it fits, otherwise N is split into several overlapped rows (each row reveals ≥ 30 % of card height; each card ≥ 26 px of its left strip); the row count maximizing card size is chosen. Every card (including tilt overhang) stays inside the table for N = 1…54.
@@ -165,6 +165,7 @@ Steampunk for kids (not horror). Palette tokens (set from `classicTheme`): `--c-
 |---|---|---|---|
 | `app.title` | Deck for Kids | 儿童纸牌 | Kortstokk for barn |
 | `app.tagline` | Pick a number and get your cards! | 选个数字，领取你的纸牌！ | Velg et tall og få kortene dine! |
+| `settings.title` | Settings | 设置 | Innstillinger |
 | `lang.label` | Language | 语言 | Språk |
 | `mode.label` | Game mode | 游戏模式 | Spillmodus |
 | `mode.classic` | Classic | 经典 | Klassisk |
@@ -242,7 +243,8 @@ No network calls at runtime, no storage APIs, no analytics. Asset provenance and
 
 ### 11.2 Component / e2e (Vitest + Testing Library; Playwright optional)
 - Reels: Players 1–4 and Cards each reachable via keyboard/buttons/drag/wheel; raising players lowers the cards-each maximum (27 → 13) and clamps the value; digit drums roll with the value.
-- Full flow: Home → Start (deck "54 left", one icon per player, no hand shown, hint) → tap Player 1 (deck "49 left", icon "✓ 5 cards") → tapping Player 1 again before everyone drew shows no hand → tap Player 2 ("44 left") → hint changes → tap Player 1 (hand of 5) → pick / switch / put back (exactly one `aria-pressed` card) → tap Player 2 (a different set of 5; no card shared) → tap again hides; single player with 54 cards empties the deck ("Deck is empty") and shows 54 cards; keyboard (arrows, Enter, Escape); Restart confirm/cancel resets to "54 left"; language switch keeps drawn state.
+- Settings: no language buttons are visible by default; the gear opens the panel (`aria-expanded`), Escape closes it, picking a language closes it. `+` is the first and `−` the last child of each reel group.
+- Full flow: Home → Start (deck "54 left", one icon per player, no hand shown, hint) → tap Player 1 (deck "49 left", icon "✓ 5 cards") → tapping Player 1 again before everyone drew shows no hand → tap Player 2 ("44 left") → **Player 2's hand of 5 appears automatically** → pick / switch / put back (exactly one `aria-pressed` card) → tap Player 1 (a different set of 5; no card shared) → tap the selected icon again hides it and shows the hint; single player with 54 cards empties the deck ("Deck is empty") and the 54-card hand appears automatically; keyboard (arrows, Enter, Escape); Restart confirm/cancel resets to "54 left"; language switch keeps drawn state.
 - In the real-browser smoke test the flight animation runs (layout checked mid-flight), every hand card has a tappable (topmost) area, and a 54-card hand is checked on all six viewports.
 - Reduced motion: with `prefers-reduced-motion`, the draw commits instantly (no flight), hands appear without fly-in, and the backdrop is static (no steam).
 - Language switch on Home and in Play updates text, `lang`, and live-region output without resetting state.
@@ -260,7 +262,7 @@ All items from [intend.md §9](intend.md), including the portable `file://` crit
 ## 13. Delivery plan
 1. Scaffold Vite/React/TS with the portable build config (§2.1), CI workflow, shell, i18n provider + catalogs.
 2. Core (shuffle/session) + registry + Classic deck/labels with tests.
-3. Number reel and Home screen (nameplate, gauges) with language switcher.
+3. Number reels (+ above, − below) and Home screen (nameplate, gauges, mode chips) with the settings gear/panel.
 4. Play screen: deck pile, deal animation, fanned hand with pop-out focus, confirm dialog.
 5. Steampunk art: card faces/backs, palette tokens, animated backdrop (pipes, turning cogs, steam), card-index margins.
 6. Responsive, a11y, i18n layout verification; production smoke test; deploy.
