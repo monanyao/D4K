@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { computeLayout } from '../core/handLayout';
+import { computeLayout, type Side } from '../core/handLayout';
 import type { Card } from '../core/types';
 import { useI18n } from '../i18n';
 import { CardBack } from './CardBack';
 import { CardFace } from './CardFace';
 
 type Props = {
+  side: Side;
   cards: Card[];
   labels: string[];
   focus: number | null;
@@ -20,7 +21,7 @@ type Props = {
 const FALLBACK = { w: 320, h: 400 };
 
 /** One player's cards fanned like a hand (no hand drawn). Tapping a card pops it out of the hand. */
-export function Hand({ cards, labels, label, focus, onToggle, onClear, getOrigin }: Props) {
+export function Hand({ side, cards, labels, label, focus, onToggle, onClear, getOrigin }: Props) {
   const { t } = useI18n();
   const table = useRef<HTMLDivElement>(null);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -61,7 +62,7 @@ export function Hand({ cards, labels, label, focus, onToggle, onClear, getOrigin
   }, [n, stagger]);
 
   if (!size) return <div ref={table} className="table" />;
-  const L = computeLayout(size.w, size.h, n);
+  const L = computeLayout(size.w, size.h, n, side);
 
   const move = (to: number) => {
     const i = (to + n) % n;

@@ -1,6 +1,6 @@
 # Deck for Kids (D4K) — Implementation Plan
 
-**Status (2026-12-17):** Phases 0–5 implemented. Gameplay: two number reels (players 1–4, cards each) → Start shows the 54-card deck and one icon per player; tapping an icon animates random cards from the deck to that player (deck count drops, e.g. 54 → 49 → 44); after everyone drew, every player's fanned hand appears next to their icon (cards pop out within their own hand). Settings gear (top-right) replaces the language bar; player icons sit on the left/right sides. Steampunk backdrop, gauges, nameplate. 32 unit/component tests and the browser smoke tests (file:// and `/D4K/`; 3 locales × 6 viewports; 54-card hand) are the verification suite. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, confirm live deployment of the latest commit.
+**Status (2026-12-17):** Phases 0–5 implemented. Gameplay: two number reels (players 1–4, cards each) → Start shows the 54-card deck and one icon per player; tapping an icon animates random cards from the deck to that player (deck count drops, e.g. 54 → 49 → 44); after everyone drew, every player's vertical hand appears next to their icon (cards pop out within their own hand). Settings gear (top-right) replaces the language bar; player icons sit on the left/right sides. Steampunk backdrop, gauges, nameplate. 32 unit/component tests and the browser smoke tests (file:// and `/D4K/`; 3 locales × 6 viewports; 54-card hand) are the verification suite. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, confirm live deployment of the latest commit.
 
 Implementation notes: "lint" = `scripts/lint-boundaries.mjs` (core↔modes isolation) + `tsc --noEmit` (no ESLint yet). The portable bundle is produced by `scripts/postbuild.mjs` (inlines JS/CSS into one classic-script `dist/index.html`) and guarded by `scripts/check-dist.mjs`.
 
@@ -58,7 +58,7 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 - [x] `PlayerBadge` icons (avatar, number, name, status) — tap to draw; disabled during a flight. Icons sit in left/right side columns, vertically centred (P1/P3 left, P2/P4 right), each with its own hand area beside it.
 - [x] `Flight`: cards leave random spots of the deck along randomized arcs to the player's icon (Web Animations API); deck count decreases as cards land; instant under reduced motion.
 - [x] After all players drew: every hand appears at once next to its own player icon (cards fly out of the icons); early taps announce "let everyone draw first".
-- [x] `core/handLayout.ts` + `Hand`: per-seat fanned/multi-row hand; a tapped card pops out **within its own hand** (rises + grows, no central focus area); put back, switch, independent per player; keyboard model, announcements.
+- [x] `core/handLayout.ts` + `Hand`: per-seat vertical (edge-aligned, multi-column) hand; a tapped card pops out **within its own hand** (slides toward the centre + grows, no central focus area); put back, switch, independent per player; keyboard model, announcements.
 - [x] Home; Restart with confirm dialog (full reset to 54 cards, everyone undrawn).
 - [x] Tests: session/hands disjointness, reel clamping, draw → deck count, view rules, pop-out, keyboard, restart, language switch.
 

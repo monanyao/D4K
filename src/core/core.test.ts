@@ -102,27 +102,26 @@ describe('mode isolation', () => {
 
 describe('hand layout', () => {
   const sizes: Array<[number, number]> = [[100, 180], [110, 380], [150, 200], [180, 300], [300, 400], [600, 300]];
-  it('keeps every card and every popped-out card inside the hand rectangle for every N and size', () => {
-    for (const [W, H] of sizes) {
-      for (let n = 1; n <= 54; n++) {
-        const L = computeLayout(W, H, n);
-        expect(L.places).toHaveLength(n);
-        L.places.forEach((p, i) => {
-          const th = (Math.abs(p.angle) * Math.PI) / 180;
-          const bw = L.cardW * Math.cos(th) + L.cardH * Math.sin(th);
-          const bh = L.cardH * Math.cos(th) + L.cardW * Math.sin(th);
-          expect(p.cx - bw / 2).toBeGreaterThanOrEqual(-1);
-          expect(p.cx + bw / 2).toBeLessThanOrEqual(W + 1);
-          expect(p.cy - bh / 2).toBeGreaterThanOrEqual(-1);
-          expect(p.cy + bh / 2).toBeLessThanOrEqual(H + 1);
-          const q = L.pop(i);
-          expect(q.scale).toBeGreaterThanOrEqual(1);
-          expect(q.cx - (L.cardW * q.scale) / 2).toBeGreaterThanOrEqual(-1);
-          expect(q.cx + (L.cardW * q.scale) / 2).toBeLessThanOrEqual(W + 1);
-          expect(q.cy - (L.cardH * q.scale) / 2).toBeGreaterThanOrEqual(-1);
-          expect(q.cy + (L.cardH * q.scale) / 2).toBeLessThanOrEqual(H + 1);
-          expect(q.cy).toBeLessThanOrEqual(p.cy + 0.001); // pops up (or stays), never down
-        });
+  it('keeps every card and every popped-out card inside the hand rectangle, popping toward the centre', () => {
+    for (const side of ['left', 'right'] as const) {
+      for (const [W, H] of sizes) {
+        for (let n = 1; n <= 54; n++) {
+          const L = computeLayout(W, H, n, side);
+          expect(L.places).toHaveLength(n);
+          L.places.forEach((p, i) => {
+            expect(p.cx - L.cardW / 2).toBeGreaterThanOrEqual(-1);
+            expect(p.cx + L.cardW / 2).toBeLessThanOrEqual(W + 1);
+            expect(p.cy - L.cardH / 2).toBeGreaterThanOrEqual(-1);
+            expect(p.cy + L.cardH / 2).toBeLessThanOrEqual(H + 1);
+            const q = L.pop(i);
+            expect(q.scale).toBeGreaterThanOrEqual(1);
+            expect(q.cx - (L.cardW * q.scale) / 2).toBeGreaterThanOrEqual(-1);
+            expect(q.cx + (L.cardW * q.scale) / 2).toBeLessThanOrEqual(W + 1);
+            expect(q.cy - (L.cardH * q.scale) / 2).toBeGreaterThanOrEqual(-1);
+            expect(q.cy + (L.cardH * q.scale) / 2).toBeLessThanOrEqual(H + 1);
+            expect(side === 'left' ? q.cx >= p.cx - 0.001 : q.cx <= p.cx + 0.001).toBe(true);
+          });
+        }
       }
     }
   });

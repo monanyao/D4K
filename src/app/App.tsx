@@ -206,6 +206,7 @@ export function App() {
                     <div className="seat-hand">
                       {allDrawn && (
                         <Hand
+                          side={p % 2 === 0 ? 'left' : 'right'}
                           cards={session.hands[p]}
                           labels={session.hands[p].map((c) => mode.cardLabel(c, locale))}
                           label={t('player.name', { n: fmt(p + 1) })}
