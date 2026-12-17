@@ -239,6 +239,7 @@ async function run(browser, url, label, { network }) {
       if (popIdx < 0) fail(`${label} pokemon ${loc} ${w}x${h}: no winning card popped`);
       else if (await tapCard(p4, popIdx, `${label} pokemon ${loc} ${w}x${h}`, true)) {
         await p4.waitForSelector('.zoom-card', { timeout: 3000 }).catch(() => fail(`${label} pokemon ${loc} ${w}x${h}: popped card did not enlarge`));
+        await p4.waitForTimeout(450); // let the zoom-in animation finish
         const box = await p4.locator('.zoom-card').boundingBox();
         if (box && (box.x < -0.5 || box.y < -0.5 || box.x + box.width > w + 0.5 || box.y + box.height > h + 0.5)) fail(`${label} pokemon ${loc} ${w}x${h}: enlarged card does not fit the screen`);
         if (box && box.height < h * 0.6) fail(`${label} pokemon ${loc} ${w}x${h}: enlarged card is too small (${box.height | 0}px)`);
