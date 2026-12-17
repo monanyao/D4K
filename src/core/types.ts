@@ -1,7 +1,15 @@
 export type Locale = 'en' | 'zh-CN' | 'nb';
 
 /** Language-neutral card. No translated text is ever stored on a card. */
-export type Card = { id: string; rank: string; suit: string | null; asset?: string };
+export type Card = {
+  id: string;
+  rank: string;
+  suit: string | null;
+  /** Mode-specific picture (e.g. an inlined image) — never translated text. */
+  asset?: string;
+  /** Mode-specific language-neutral facts (e.g. a Pokémon's types and stats). */
+  data?: Readonly<Record<string, string | number | readonly string[] | readonly number[]>>;
+};
 
 /** Who won a round. `winners` has several players when it is a match. `details[p]` is a short localized summary of hand p. */
 export type RoundResult = {

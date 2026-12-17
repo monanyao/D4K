@@ -152,6 +152,15 @@ Steampunk for kids (not horror). Palette tokens (set from `classicTheme`): `--c-
 - Performance rules: CSS animations only (compositor properties), no canvas, no JS timers. `prefers-reduced-motion`: cogs, gauge needles and the Start gear stop; steam is hidden.
 - The shell's side padding is ≥ 12 px so pipes never overlap controls.
 
+## 6a. Pokémon mode
+- **Mode chip:** a **Pokémon** button next to **Classic** on the landing page (`mode.pokemon`: Pokémon / 宝可梦 / Pokémon). Switching mode switches the deck, the rules and the whole look (`html[data-mode="pokemon"]` + the mode's theme tokens); the choice is not persisted.
+- **Deck:** 100 cards (`modes/pokemon/deck.ts`) — the most popular Pokémon, see `src/modes/pokemon/ASSETS.md`. Card = `{ id: "pk-<dex>", rank: String(total), suit: null, asset: <inlined WebP>, data: { dex, types, stats[6], total } }`. Names: English, Chinese (official) and Norwegian (= English). The deck shows 100 at the start; players 2–4 → up to 50 / 33 / 25 cards each; no fixed card count.
+- **Rules (only two):** *Biggest card* — the player holding the Pokémon with the highest **score** (base-stat total) wins; equal top scores are a match. *Biggest hand* — the player with the highest sum of scores wins; ties are a match. Same winner announcement, auto-popped winning cards/hand and Next round as Classic (§13a). No Poker.
+- **Card design** (baseline: the 2T1L4K game's Pokémon card): cream card with a yellow border and navy inner outline; name and total at the top; the picture on a radiant frame tinted with the primary type's colour; **type labels as pills in their colour codes** (pokemondb.net colours with a readable text colour, text also names the type); the six base stats (HP, Atk, Def, SpA, SpD, Spe) with bars. **Level:** every card's level is the **round number** (Round 1 → Lv 1; Next round → all cards Lv 2 …), drawn as a **shining gold badge** (turning rays, pulsing gloss) in the top-left corner so it also shows in an overlapped hand. Card back: blue sunburst with a bolt (no Poké Ball).
+- **Theme:** electric yellow / blue / red tokens; backdrop = slowly turning sunburst, drifting type-coloured bubbles, twinkling stars; red reel housings with yellow keys, bolts instead of gauges, a star on the Start button. Generic shapes only — no Poké Ball, logos or own creature drawings. Animations obey `prefers-reduced-motion`.
+- **Size:** the 100 pictures add ≈1 MB to the single-file build (WebP, base64).
+- **Licensing:** the artwork is copyrighted by its owners and was copied at the project owner's request; do not publish the Pokémon build publicly (GitHub Pages) without the owner's explicit decision.
+
 ## 7. Internationalization
 
 ### 7.1 Locales and detection
@@ -289,4 +298,4 @@ All items from [intend.md §9](intend.md), including the portable `file://` crit
 - i18n keys: `rule.*`, `result.*`, `player.winner`, `round.*` (3 locales).
 
 ## 14. Open items (deferred)
-Jokers as wild cards in Poker (currently not used); Poker hand-name wording in Chinese/Norwegian needs native review; Rules beyond dealing/revealing; how large hands (> ~30 cards) could be made easier to tap (e.g. scrub-to-select); face-card and Joker artwork sourcing; session persistence; future modes; additional languages (e.g. `nn`, `zh-TW`) and whether to remember the language choice (would need to be documented as non-personal storage).
+Whether the Pokémon build may be published publicly (artwork rights); Pokémon type/stat label wording in Chinese/Norwegian needs native review; Jokers as wild cards in Poker (currently not used); Poker hand-name wording in Chinese/Norwegian needs native review; Rules beyond dealing/revealing; how large hands (> ~30 cards) could be made easier to tap (e.g. scrub-to-select); face-card and Joker artwork sourcing; session persistence; future modes; additional languages (e.g. `nn`, `zh-TW`) and whether to remember the language choice (would need to be documented as non-personal storage).

@@ -1,7 +1,9 @@
+import { useCardStyle } from './cardContext';
 import { Gear } from './Gear';
+import { PokemonBack } from './PokemonBack';
 
 /** Steampunk card back: teal field, brass frame and gear. Decorative only. */
-export function CardBack() {
+function ClassicBack() {
   return (
     <svg viewBox="0 0 250 350" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
       <rect x="4" y="4" width="242" height="342" rx="18" fill="#164f58" stroke="var(--c-brass-dark)" strokeWidth="5" />
@@ -18,4 +20,8 @@ export function CardBack() {
       </g>
     </svg>
   );
+}
+
+export function CardBack() {
+  return useCardStyle().modeId === 'pokemon' ? <PokemonBack /> : <ClassicBack />;
 }

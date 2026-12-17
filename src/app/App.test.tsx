@@ -274,4 +274,32 @@ describe('App flow', () => {
     await user.click(first); // tapping a popped card puts it back
     expect(pressed()).toBe(n - 1);
   });
+
+  it('Pokémon mode: chip next to Classic, only two rules, 100-card deck, level shows the round number', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole('button', { name: 'Pokémon' }));
+    expect(document.documentElement.dataset.mode).toBe('pokemon');
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Biggest card', 'Biggest hand']);
+    expect(screen.getByText('The strongest Pokémon card wins')).toBeInTheDocument();
+    const cards = screen.getByRole('slider', { name: 'Cards each' });
+    expect(cards).toHaveAttribute('aria-valuemax', '50');
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    expect(screen.getByText('100 left')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    expect(screen.getByText('95 left')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
+    expect(document.querySelectorAll('.hcard')).toHaveLength(10);
+    expect(document.querySelector('.verdict')?.textContent).toMatch(/wins!|It's a match/);
+    const level = () => Array.from(document.querySelectorAll('.pk-level text')).map((t) => t.textContent);
+    expect(level().filter((t) => t === '1').length).toBeGreaterThanOrEqual(10);
+    await user.click(screen.getByRole('button', { name: 'Next round' }));
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
+    expect(level().filter((t) => t === '2').length).toBeGreaterThanOrEqual(10);
+    await user.click(screen.getByRole('button', { name: 'Home' }));
+    await user.click(screen.getByRole('button', { name: 'Classic' }));
+    expect(document.documentElement.dataset.mode).toBe('classic');
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+  });
 });

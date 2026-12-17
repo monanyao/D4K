@@ -16,3 +16,5 @@ npm run smoke      # file:// + /D4K/ subpath browser smoke tests (needs Edge/Chr
 ```
 
 See [intend.md](intend.md) (intent), [specs.md](specs.md) (requirements), [plan.md](plan.md) (delivery plan) and [CLAUDE.md](CLAUDE.md) (agent guide).
+
+**Pokémon mode:** pick **Pokémon** next to Classic for a 100-card Pokémon deck (stats and pictures from pokemondb.net, copied at the owner's request — unofficial fan project), a Pokémon look, and two rules: *Biggest card* and *Biggest hand*, scored by base-stat total. Each card's shining level is the round number.

@@ -4,6 +4,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DeckPile } from '../components/DeckPile';
 import { Flight } from '../components/Flight';
 import { Gauge } from '../components/Gauge';
+import { Bolt, Star } from '../components/Decor';
+import { CardStyleContext } from '../components/cardContext';
 import { Gear } from '../components/Gear';
 import { Hand } from '../components/Hand';
 import { SettingsMenu } from '../components/SettingsMenu';
@@ -51,6 +53,7 @@ export function App() {
   useEffect(() => {
     const root = document.documentElement;
     for (const [k, v] of Object.entries(mode.theme)) root.style.setProperty(k, v);
+    root.dataset.mode = mode.id;
   }, [mode]);
 
   const resetPlay = () => {
@@ -172,9 +175,9 @@ export function App() {
         </div>
         <header className="brand">
           <div className="plaque">
-            <Gauge />
+            {modeId === 'pokemon' ? <Bolt className="gauge bolt" /> : <Gauge />}
             <h1>{t('app.title')}</h1>
-            <Gauge delay={-1.4} />
+            {modeId === 'pokemon' ? <Bolt className="gauge bolt flip" /> : <Gauge delay={-1.4} />}
           </div>
           <p className="tagline">{t('app.tagline')}</p>
         </header>
@@ -203,9 +206,13 @@ export function App() {
         </div>
         <RuleSwitch rules={mode.rules} value={ruleId} onChange={setRuleId} />
         <button type="button" className="btn primary big start" onClick={start}>
-          <svg className="start-gear" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-            <g fill="currentColor" style={{ ['--gear-hole' as string]: 'transparent' }}><Gear cx={50} cy={50} r={46} teeth={10} hole={0.35} /></g>
-          </svg>
+          {modeId === 'pokemon' ? (
+            <Star className="start-gear" />
+          ) : (
+            <svg className="start-gear" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+              <g fill="currentColor" style={{ ['--gear-hole' as string]: 'transparent' }}><Gear cx={50} cy={50} r={46} teeth={10} hole={0.35} /></g>
+            </svg>
+          )}
           {t('action.start')}
         </button>
       </main>
@@ -306,12 +313,12 @@ export function App() {
   }
 
   return (
-    <>
+    <CardStyleContext.Provider value={{ modeId, level: (session?.round ?? 0) + 1 }}>
       <Background />
       <div className="shell">
         {body}
         <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
       </div>
-    </>
+    </CardStyleContext.Provider>
   );
 }

@@ -24,10 +24,10 @@ Make **Classic mode** delightful and complete — the signature moments are the 
 - **Mode isolation:** each mode owns its deck, theme, labels, assets, and rules in `src/modes/<id>/`. `core/` knows nothing about suits/ranks/art. Never share a mutable deck or build a global combined deck. Register only implemented modes.
 
 ## Never do
-- Implement turns, timers, or rules for future modes — they are undefined. Winner rules exist only for Classic (Poker / Biggest card / Biggest hand, see specs §13a); do not extend or alter them without the user.
+- Implement turns, timers, or rules for future modes — they are undefined. Winner rules exist only for Classic (Poker / Biggest card / Biggest hand, specs §13a) and Pokémon (Biggest card / Biggest hand, specs §6a); do not extend or alter them without the user.
 - Add dependencies on CDNs, remote fonts, or external APIs; bundle large CJK webfonts.
 - Persist anything (cookies, localStorage, IndexedDB) without the user explicitly deciding it.
-- Use unlicensed or scraped art. Use original or properly licensed assets and record provenance in `src/modes/classic/assets/LICENSES.md`.
+- Use unlicensed or scraped art — **except** the Pokémon pictures the owner explicitly asked to copy from pokemondb.net (`src/modes/pokemon/ASSETS.md`); draw no Poké Ball, logos or own creature art, and do not publish the Pokémon build publicly without the owner's decision. Everything else: original or properly licensed assets, provenance in `src/modes/classic/assets/LICENSES.md`.
 - Auto-draw at game start, give any card to two players, or let players draw more than once: the deck starts at 54, each player icon draws once (cards animate from the deck to the icon, the deck count drops), and hands are shown only after everyone has drawn — then every hand appears at once, each in its own seat next to its player icon (left/right side columns, vertically centred; odd players left, even right). A tapped card pops out *within its own hand* (slides toward the centre until fully visible, half of each card off-screen; never to a central focus area); tapping it again returns it; hands are independent. No Previous/Next. There is no always-visible language bar — language is in the settings gear popover (top-right). Reel keys are typewriter-style: − attached above, + attached below.
 - Let a card index (rank/suit) touch the card border, or make the animated backdrop capture pointer events or lower text contrast.
 - Commit, push, or deploy unless the user asks.

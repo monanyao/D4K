@@ -50,4 +50,8 @@ export const nb: Catalog = {
   'round.next': 'Neste runde',
   'round.noMore': 'Ikke nok kort til en runde til',
   'round.started': 'Runde {n}. Trykk på en spiller for å trekke kort',
+  'mode.pokemon': 'Pokémon',
+  'rule.pk.card.desc': 'Det sterkeste Pokémon-kortet vinner',
+  'rule.pk.hand.desc': 'Høyeste samlede poengsum vinner',
+  'card.level': 'Nivå',
 };

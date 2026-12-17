@@ -168,10 +168,16 @@ async function run(browser, url, label, { network }) {
   const labels = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   if (new Set(labels).size !== 54) fail(`${label}: expected 54 unique cards, got ${new Set(labels).size}`);
   await layoutProblems(page, `${label} 54 cards`);
-  const before = await page.locator('.hcard').nth(30).getAttribute('aria-pressed');
-  await tapCard(page, 30, `${label} 54`);
-  await page.waitForTimeout(700);
-  if ((await page.locator('.hcard').nth(30).getAttribute('aria-pressed')) === before) fail(`${label}: 54-card pop toggle failed`);
+  // tap any tappable card of the 27-card hand 2 (a winner's popped card may cover some) and check it toggles
+  let toggled = false;
+  for (const k of [40, 41, 39, 42, 38, 36, 44]) {
+    if (toggled) break;
+    const before = await page.locator('.hcard').nth(k).getAttribute('aria-pressed');
+    if (!(await tapCard(page, k, `${label} 54`, true))) continue;
+    await page.waitForTimeout(700);
+    toggled = (await page.locator('.hcard').nth(k).getAttribute('aria-pressed')) !== before;
+  }
+  if (!toggled) fail(`${label}: 54-card pop toggle failed`);
   await ctx.close();
   // two players holding 27 cards each (all 54 cards on screen) must fit every viewport
   for (const [w, h] of VIEWPORTS) {
@@ -205,6 +211,32 @@ async function run(browser, url, label, { network }) {
     if ((await p3.locator('.hcard').count()) !== 52) fail(`${label} 4x13 ${w}x${h}: expected 52 cards on screen`);
     await layoutProblems(p3, `${label} 4 players x13 ${w}x${h}`);
     await c3.close();
+  }
+  // Pokémon mode: four players with the maximum 25 cards each (100 cards on screen) must fit every viewport and language
+  for (const [loc, , , pkName] of [...LOCALES.map((l) => [...l, l[0] === 'zh-CN' ? '宝可梦' : l[0] === 'nb-NO' ? 'Pokémon' : 'Pokémon'])]) {
+    for (const [w, h] of loc === 'en-US' ? VIEWPORTS : [VIEWPORTS[0], VIEWPORTS[3]]) {
+      const c4 = await browser.newContext({ locale: loc, viewport: { width: w, height: h }, hasTouch: true });
+      const p4 = await c4.newPage();
+      const errs = [];
+      p4.on('pageerror', (e) => errs.push(String(e)));
+      await p4.goto(url);
+      await p4.getByRole('button', { name: pkName, exact: true }).click();
+      if ((await p4.locator('[role=radio]').count()) !== 2) fail(`${label} pokemon ${loc} ${w}x${h}: expected exactly 2 rules`);
+      await setReels(p4, 'End', 'End');
+      await layoutProblems(p4, `${label} pokemon home ${loc} ${w}x${h}`);
+      await p4.locator('.btn.start').click();
+      for (let i = 0; i < 4; i++) {
+        await p4.locator('.player').nth(i).click();
+        await p4.waitForTimeout(2100);
+      }
+      await p4.waitForSelector('.hcard');
+      await p4.waitForTimeout(2400);
+      if ((await p4.locator('.hcard').count()) !== 100) fail(`${label} pokemon ${loc} ${w}x${h}: expected 100 cards on screen`);
+      if ((await p4.locator('.pk-level').count()) !== 100) fail(`${label} pokemon ${loc} ${w}x${h}: every card shows its level`);
+      await layoutProblems(p4, `${label} pokemon 4 players x25 ${loc} ${w}x${h}`);
+      if (errs.length) fail(`${label} pokemon ${loc} ${w}x${h}: ${errs.join('; ')}`);
+      await c4.close();
+    }
   }
   console.log(`  54-card hand: ${new Set(labels).size} unique labels; fits all viewports`);
 }

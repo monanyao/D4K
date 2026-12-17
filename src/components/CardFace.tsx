@@ -1,5 +1,7 @@
 import type { Card } from '../core/types';
+import { useCardStyle } from './cardContext';
 import { Gear } from './Gear';
+import { PokemonFace } from './PokemonFace';
 import { Suit } from './Suit';
 
 const PIPS: Record<string, Array<[number, number]>> = {
@@ -92,7 +94,7 @@ function Joker({ id }: { id: string }) {
 }
 
 /** Decorative SVG card face; the wrapper supplies the accessible name. */
-export function CardFace({ card }: { card: Card }) {
+function ClassicFace({ card }: { card: Card }) {
   const isJoker = card.suit === null;
   const red = card.suit === 'H' || card.suit === 'D';
   const color = red ? 'var(--c-red)' : 'var(--c-black)';
@@ -140,4 +142,10 @@ export function CardFace({ card }: { card: Card }) {
       )}
     </svg>
   );
+}
+
+/** Draws the card in the style of the active mode. */
+export function CardFace({ card }: { card: Card }) {
+  const { modeId, level } = useCardStyle();
+  return modeId === 'pokemon' ? <PokemonFace card={card} level={level} /> : <ClassicFace card={card} />;
 }

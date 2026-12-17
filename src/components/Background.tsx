@@ -1,3 +1,5 @@
+import { useCardStyle } from './cardContext';
+import { Star } from './Decor';
 import { Gear } from './Gear';
 
 function Cog({ className, teeth = 14, spokes = 6 }: { className: string; teeth?: number; spokes?: number }) {
@@ -30,6 +32,7 @@ function Vent({ side }: { side: 'l' | 'r' }) {
 
 /** Decorative steampunk backdrop: riveted iron plate, copper pipes, turning cogs, venting steam. */
 export function Background() {
+  if (useCardStyle().modeId === 'pokemon') return <PokemonBackground />;
   return (
     <div className="bg" aria-hidden="true">
       <div className="bg-rivets" />
@@ -45,6 +48,24 @@ export function Background() {
       <i className="joint tl" /><i className="joint tr" /><i className="joint bl" /><i className="joint br" />
       <Vent side="l" />
       <Vent side="r" />
+    </div>
+  );
+}
+
+const ORBS = ['#ff4422', '#3399ff', '#ffcc33', '#77cc55', '#ff5599', '#7766ee', '#66ccff', '#ee99ee'];
+
+/** Pokémon backdrop: a slowly turning sunburst, drifting type-coloured bubbles and twinkling stars. */
+function PokemonBackground() {
+  return (
+    <div className="bg pk-bg" aria-hidden="true">
+      <div className="pk-sunburst" />
+      {ORBS.map((c, i) => (
+        <i key={c} className="pk-orb" style={{ ['--c' as string]: c, ['--i' as string]: i }} />
+      ))}
+      {Array.from({ length: 9 }, (_, i) => (
+        <Star key={i} className="pk-star" />
+      ))}
+      <div className="pk-frame-line" />
     </div>
   );
 }

@@ -48,6 +48,10 @@ export const en = {
   'round.next': 'Next round',
   'round.noMore': 'Not enough cards for another round',
   'round.started': 'Round {n}. Tap a player to draw cards',
+  'mode.pokemon': 'Pokémon',
+  'rule.pk.card.desc': 'The strongest Pokémon card wins',
+  'rule.pk.hand.desc': 'The highest total score wins',
+  'card.level': 'Lv',
 } as const;
 
 export type Catalog = Record<keyof typeof en, string>;

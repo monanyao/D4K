@@ -265,3 +265,49 @@ body { font-family: var(--font); color: var(--c-text); line-height: 1.35; backgr
 .toprow .row { flex: 0 1 auto; justify-content: flex-start; flex-wrap: nowrap; }
 .toprow .row .btn { flex: 0 0 auto; }
 .toprow .modes { flex: 1 1 auto; justify-content: flex-start; }
+
+
+/* ---- Pokémon theme (html[data-mode="pokemon"]): electric yellow, blue and red ---- */
+.pk-bg { background: radial-gradient(ellipse at 50% 0%, rgba(255, 203, 5, 0.22), transparent 55%), linear-gradient(170deg, var(--c-bg-top), var(--c-bg-bottom)); }
+.pk-sunburst { position: absolute; left: 50%; top: 40%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; animation: spin 140s linear infinite;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.07) 0 7deg, transparent 7deg 22deg); }
+.pk-frame-line { position: absolute; inset: 6px; border: 3px solid rgba(255, 203, 5, 0.6); border-radius: 18px; box-shadow: inset 0 0 0 3px rgba(27, 42, 107, 0.7), 0 0 18px rgba(255, 203, 5, 0.25); }
+.pk-orb { position: absolute; bottom: -14vmin; left: calc(var(--i) * 13% - 4%); width: calc(14vmin + var(--i) * 2vmin); height: calc(14vmin + var(--i) * 2vmin); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff9, var(--c) 55%, transparent 72%); opacity: 0.32; animation: pk-float calc(16s + var(--i) * 2.5s) ease-in-out infinite; animation-delay: calc(var(--i) * -3s); }
+@keyframes pk-float { 0% { transform: translateY(0); } 50% { transform: translateY(-62vh) translateX(4vmin); } 100% { transform: translateY(0); } }
+.pk-star { position: absolute; width: 3.2vmin; height: 3.2vmin; color: #ffe27a; opacity: 0.7; animation: pk-twinkle 3.4s ease-in-out infinite; }
+.pk-star:nth-of-type(1) { left: 12%; top: 18%; } .pk-star:nth-of-type(2) { left: 80%; top: 12%; animation-delay: -0.6s; } .pk-star:nth-of-type(3) { left: 30%; top: 62%; animation-delay: -1.2s; }
+.pk-star:nth-of-type(4) { left: 90%; top: 48%; animation-delay: -1.8s; } .pk-star:nth-of-type(5) { left: 6%; top: 82%; animation-delay: -2.4s; } .pk-star:nth-of-type(6) { left: 64%; top: 78%; animation-delay: -0.9s; }
+.pk-star:nth-of-type(7) { left: 48%; top: 8%; animation-delay: -1.5s; } .pk-star:nth-of-type(8) { left: 70%; top: 34%; animation-delay: -2.1s; } .pk-star:nth-of-type(9) { left: 20%; top: 40%; animation-delay: -2.7s; }
+@keyframes pk-twinkle { 0%, 100% { transform: scale(0.5) rotate(0deg); opacity: 0.25; } 50% { transform: scale(1.1) rotate(25deg); opacity: 0.95; } }
+
+[data-mode="pokemon"] .plaque { background: linear-gradient(160deg, #4b62e0, #2a3aa0 60%, #1b2a7a); border-color: #ffcb05; box-shadow: inset 0 0 0 2px #1b2a6b, inset 0 2px 0 #fff4, 0 0 0 2px #1b2a6b, 0 6px 14px #0009; }
+[data-mode="pokemon"] .plaque::before, [data-mode="pokemon"] .plaque::after { background: radial-gradient(circle at 35% 30%, #fffbe0, #ffcb05 65%); }
+[data-mode="pokemon"] .brand h1 { color: #ffcb05; font-family: var(--font); font-weight: 900; letter-spacing: 0.01em; text-shadow: 0 3px 0 #1b2a6b, 0 0 14px var(--c-glow), 2px 2px 0 #1b2a6b, -2px -2px 0 #1b2a6b, 2px -2px 0 #1b2a6b, -2px 2px 0 #1b2a6b; }
+.gauge.bolt { filter: drop-shadow(0 0 6px #ffcb05aa); animation: pk-pulse 1.6s ease-in-out infinite alternate; }
+.gauge.bolt.flip { transform: scaleX(-1); animation-delay: -0.8s; }
+@keyframes pk-pulse { from { transform: scale(0.92) rotate(-6deg); } to { transform: scale(1.08) rotate(6deg); } }
+.gauge.bolt.flip { animation-name: pk-pulse-flip; }
+@keyframes pk-pulse-flip { from { transform: scaleX(-1) scale(0.92) rotate(-6deg); } to { transform: scaleX(-1) scale(1.08) rotate(6deg); } }
+[data-mode="pokemon"] .reel { background: linear-gradient(145deg, #ff7a6e, #ee1515 45%, #a50d0d); border-color: #1b2a6b; box-shadow: inset 0 2px 0 #fff7, inset 0 -3px 0 #0005, 0 8px 14px #0009; }
+[data-mode="pokemon"] .reel::before, [data-mode="pokemon"] .reel::after { background: radial-gradient(circle at 35% 30%, #fffbe0, #ffcb05 65%); }
+[data-mode="pokemon"] .reel-gear { display: none; }
+[data-mode="pokemon"] .plate { color: #fff; text-shadow: 0 1px 0 #1b2a6b, 1px 0 0 #1b2a6b, -1px 0 0 #1b2a6b; }
+[data-mode="pokemon"] .key { background: radial-gradient(circle at 50% 50%, #ffe36a 0 60%, #c98a00 62% 70%, #1b2a6b 72% 100%); }
+[data-mode="pokemon"] .rswitch { background: linear-gradient(#3346b8, #1b2a7a); border-color: #ffcb05; box-shadow: inset 0 2px 6px #0009, 0 3px 0 #0f1b5c; }
+[data-mode="pokemon"] .rrail::before { background: linear-gradient(#0f1b5c, #3b4cca); }
+[data-mode="pokemon"] .rknob { background: radial-gradient(circle at 50% 50%, #ffe36a 0 55%, #c98a00 58% 72%, #1b2a6b 75%); }
+[data-mode="pokemon"] .rlabel { color: #dfe6ff; }
+[data-mode="pokemon"] .ropt[aria-checked="true"] .rlabel { color: #ffcb05; }
+[data-mode="pokemon"] .btn.primary { background: linear-gradient(#ffe36a, #ffcb05 55%, #e0a800); }
+[data-mode="pokemon"] .start { background: linear-gradient(#ff7a6e, #ee1515 55%, #a50d0d); border-color: #1b2a6b; box-shadow: 0 4px 0 #1b2a6b, 0 0 18px var(--c-glow); color: #fff; text-shadow: 0 2px 0 #1b2a6b; }
+[data-mode="pokemon"] .start:active:not(:disabled) { box-shadow: 0 1px 0 #1b2a6b; }
+[data-mode="pokemon"] .start-gear { color: #ffcb05; filter: drop-shadow(0 2px 0 #1b2a6b); }
+[data-mode="pokemon"] .btn.chip[aria-pressed="true"] { background: linear-gradient(#ffe36a, #ffcb05); color: #1b2a6b; border-color: #1b2a6b; box-shadow: 0 3px 0 #1b2a6b; }
+[data-mode="pokemon"] .panel, [data-mode="pokemon"] .player { background: linear-gradient(#3346b8, #1b2a7a); border-color: #ffcb05; }
+[data-mode="pokemon"] .panel strong { color: #ffcb05; font-family: var(--font); }
+[data-mode="pokemon"] .verdict { font-family: var(--font); font-weight: 900; }
+[data-mode="pokemon"] .player-status { color: #dfe6ff; }
+.pk-spin { animation: spin 7s linear infinite; transform-box: fill-box; transform-origin: center; }
+.pk-gloss { animation: pk-gloss 2.2s ease-in-out infinite; }
+@keyframes pk-gloss { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }

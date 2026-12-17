@@ -50,4 +50,8 @@ export const zhCN: Catalog = {
   'round.next': '下一轮',
   'round.noMore': '牌不够再来一轮了',
   'round.started': '第{n}轮。点一个玩家来抽牌',
+  'mode.pokemon': '宝可梦',
+  'rule.pk.card.desc': '最强的一张宝可梦卡获胜',
+  'rule.pk.hand.desc': '总分最高的人获胜',
+  'card.level': '等级',
 };
