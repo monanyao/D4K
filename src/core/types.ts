@@ -4,7 +4,12 @@ export type Locale = 'en' | 'zh-CN' | 'nb';
 export type Card = { id: string; rank: string; suit: string | null; asset?: string };
 
 /** Who won a round. `winners` has several players when it is a match. `details[p]` is a short localized summary of hand p. */
-export type RoundResult = { winners: number[]; details: string[] };
+export type RoundResult = {
+  winners: number[];
+  details: string[];
+  /** winning[p] = indexes in hand p of the cards that decide the round (empty for players who did not win). */
+  winning: number[][];
+};
 
 export type RuleDef = { id: string; nameKey: string; descKey: string };
 

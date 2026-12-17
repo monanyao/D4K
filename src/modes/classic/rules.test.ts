@@ -52,4 +52,19 @@ describe('classic rules', () => {
     expect(r(['9S', '9H', 'AD', '4C', '2D'], ['9D', '9C', 'AH', '4S', '2C']).winners).toEqual([0, 1]); // match
     expect(r(['5S', '6H', '7D', '8C', '9D'], ['AS', 'AH', 'AD', '4C', '2D']).details).toEqual(['Straight', 'Three of a kind']);
   });
+
+  it('reports the winning cards: best card, poker cards, or the whole hand', () => {
+    const card = evaluateClassic('card', [hand('2C', 'AS', '5D'), hand('KS')], 'en');
+    expect(card.winning).toEqual([[1], []]);
+    const hands = [hand('9S', 'KH', '9H', '2C', '4D'), hand('3S', '5H', '7D', '8C', 'JD')];
+    const poker = evaluateClassic('poker', hands, 'en');
+    expect(poker.winners).toEqual([0]);
+    expect([...poker.winning[0]].sort()).toEqual([0, 1, 2, 3, 4].sort()); // pair of 9s + three kickers
+    expect(poker.winning[1]).toEqual([]);
+    expect(evaluateClassic('poker', [hand('2S', '2H', '9D', 'KC', '3D', '3S', 'JD'), hand('4S')], 'en').winning[0]).toHaveLength(5);
+    const total = evaluateClassic('hand', [hand('AS', 'KS'), hand('2S', '3S')], 'en');
+    expect(total.winning).toEqual([[0, 1], []]);
+    const tie = evaluateClassic('card', [hand('AS', '2S'), hand('AD')], 'en');
+    expect(tie.winning).toEqual([[0], [0]]);
+  });
 });

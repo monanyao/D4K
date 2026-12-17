@@ -35,7 +35,7 @@ export function App() {
   const [drawn, setDrawn] = useState<boolean[]>([]);
   const [landed, setLanded] = useState(0);
   const [flight, setFlight] = useState<FlightState | null>(null);
-  const [focus, setFocus] = useState<Array<number | null>>([]); // per player: index of the card popped out of that hand
+  const [focus, setFocus] = useState<number[][]>([]); // per player: indexes of the cards popped out of that hand
   const [confirming, setConfirming] = useState(false);
   const [announce, setAnnounce] = useState('');
   const deckRef = useRef<HTMLDivElement>(null);
@@ -108,6 +108,17 @@ export function App() {
 
   const allDrawn = drawn.length > 0 && drawn.every(Boolean);
   const result = allDrawn && session ? mode.evaluate(ruleId, session.hands, locale) : null;
+  // With a winner, the winning cards (Poker / Biggest card) or the whole winning hand (Biggest hand) pop out by themselves.
+  useEffect(() => {
+    if (!allDrawn || !session || session.players < 2) return;
+    const winning = mode.evaluate(ruleId, session.hands, 'en').winning;
+    if (!canAnimate()) {
+      setFocus(winning);
+      return;
+    }
+    const id = window.setTimeout(() => setFocus(winning), 1500);
+    return () => window.clearTimeout(id);
+  }, [allDrawn, session, mode, ruleId]);
   const canNext = session !== null && allDrawn && nextRound(session) !== null;
   const goNext = () => {
     const s = session && nextRound(session);
@@ -133,14 +144,14 @@ export function App() {
   };
 
   const toggle = (p: number, i: number) => {
-    const next = toggleFocus(focus[p] ?? null, i);
+    const next = toggleFocus(focus[p] ?? [], i);
     setFocus((f) => {
       const c = f.slice();
       c[p] = next;
       return c;
     });
     const label = mode.cardLabel(session!.hands[p][i], locale);
-    setAnnounce(t(next === null ? 'hand.putBack' : 'hand.picked', { label }));
+    setAnnounce(t(next.includes(i) ? 'hand.picked' : 'hand.putBack', { label }));
   };
 
   let body;
@@ -250,9 +261,10 @@ export function App() {
                           cards={session.hands[p]}
                           labels={session.hands[p].map((c) => mode.cardLabel(c, locale))}
                           label={t('player.name', { n: fmt(p + 1) })}
-                          focus={focus[p] ?? null}
+                          focus={focus[p] ?? []}
+                          caption={(focus[p] ?? []).length === 1 ? mode.cardLabel(session.hands[p][focus[p][0]], locale) : result?.details[p] ?? ''}
                           onToggle={(i) => toggle(p, i)}
-                          onClear={() => setFocus((f) => f.map((x, k) => (k === p ? null : x)))}
+                          onClear={() => setFocus((f) => f.map((x, k) => (k === p ? [] : x)))}
                           getOrigin={() => badges.current[p]?.getBoundingClientRect() ?? null}
                         />
                       )}

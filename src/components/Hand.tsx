@@ -9,7 +9,10 @@ type Props = {
   side: Side;
   cards: Card[];
   labels: string[];
-  focus: number | null;
+  /** Indexes of the cards popped out of this hand. */
+  focus: number[];
+  /** Text shown above the hand while cards are popped. */
+  caption: string;
   /** Accessible group name, e.g. "Player 1". */
   label: string;
   onToggle: (i: number) => void;
@@ -21,7 +24,7 @@ type Props = {
 const FALLBACK = { w: 320, h: 400 };
 
 /** One player's cards fanned like a hand (no hand drawn). Tapping a card pops it out of the hand. */
-export function Hand({ side, cards, labels, label, focus, onToggle, onClear, getOrigin }: Props) {
+export function Hand({ side, cards, labels, label, focus, caption, onToggle, onClear, getOrigin }: Props) {
   const { t } = useI18n();
   const table = useRef<HTMLDivElement>(null);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -76,21 +79,21 @@ export function Hand({ side, cards, labels, label, focus, onToggle, onClear, get
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') move(i - 1);
     else if (e.key === 'Home') move(0);
     else if (e.key === 'End') move(n - 1);
-    else if (e.key === 'Escape' && focus !== null) onClear();
+    else if (e.key === 'Escape' && focus.length > 0) onClear();
     else return;
     e.preventDefault();
   };
 
   return (
     <div ref={table} className="table" role="group" aria-label={`${label} – ${t('hand.label')}`} onKeyDown={onKeyDown}>
-      {focus !== null && L.captionH > 0 && (
+      {focus.length > 0 && L.captionH > 0 && (
         <div className="focus-caption" aria-hidden="true">
-          {labels[focus]}
+          {caption}
         </div>
       )}
       {cards.map((card, i) => {
         const p = L.places[i];
-        const isFocus = focus === i;
+        const isFocus = focus.includes(i);
         const delay = settled ? 0 : i * stagger;
         let transform: string;
         let flip = 0;
@@ -117,7 +120,7 @@ export function Hand({ side, cards, labels, label, focus, onToggle, onClear, get
             tabIndex={i === tab ? 0 : -1}
             onFocus={() => setTab(i)}
             onClick={() => onToggle(i)}
-            style={{ width: L.cardW, height: L.cardH, transform, zIndex: isFocus ? 10000 : p.z, transitionDelay: `${delay}ms` }}
+            style={{ width: L.cardW, height: L.cardH, transform, zIndex: isFocus ? 10000 + p.z : p.z, transitionDelay: `${delay}ms` }}
           >
             <span className="hflip" style={{ transform: `rotateY(${flip}deg)`, transitionDelay: `${delay}ms` }}>
               <span className="face front"><CardFace card={card} /></span>

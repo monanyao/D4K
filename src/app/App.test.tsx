@@ -223,4 +223,25 @@ describe('App flow', () => {
     expect(document.querySelector('.verdict')?.textContent).toMatch(/^Your result: /);
     expect(screen.getByRole('button', { name: 'Next round' })).toBeInTheDocument();
   });
+
+  it('after the last draw the winning cards pop out by themselves; Biggest hand pops the whole winning hand', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
+    const pressed = () => document.querySelectorAll('.hcard[aria-pressed="true"]').length;
+    expect(pressed()).toBeGreaterThanOrEqual(1); // Biggest card: the top card of each winner
+    expect(pressed()).toBeLessThanOrEqual(2);
+    await user.click(screen.getByRole('button', { name: 'Home' }));
+    await user.click(screen.getByRole('radio', { name: 'Biggest hand' }));
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: /^Player 1: Draw/ }));
+    await user.click(screen.getByRole('button', { name: /^Player 2: Draw/ }));
+    const n = pressed();
+    expect(n === 5 || n === 10).toBe(true); // one winning hand, or both on a tie
+    const first = document.querySelector('.hcard[aria-pressed="true"]') as HTMLElement;
+    await user.click(first); // tapping a popped card puts it back
+    expect(pressed()).toBe(n - 1);
+  });
 });

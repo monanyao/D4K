@@ -119,3 +119,4 @@ Card reveal style (flip vs. instant); face-card and Joker artwork sourcing; pers
 ## Rules and rounds (added)
 - [x] Steampunk 3-position rule switch on the landing page (Poker / Biggest card / Biggest hand), i18n ×3.
 - [x] `modes/classic/rules.ts` evaluators + tests; result banner, winner ★ glow; Next round from the remaining deck (`nextRound`); 40 tests.
+- [x] Winning cards (Poker / Biggest card) or whole winning hand (Biggest hand) pop out automatically; 42 tests.

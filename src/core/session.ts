@@ -51,5 +51,9 @@ export function nextRound(s: Session): Session | null {
   return { ...s, round, hands: dealRound(s.order, s.players, s.perPlayer, round) };
 }
 
-/** Tapping the focused card puts it back (null); tapping any other card focuses it instead. */
-export const toggleFocus = (current: number | null, tapped: number): number | null => (current === tapped ? null : tapped);
+/**
+ * Tapping a popped card puts it back. Tapping another card pops it instead of a single popped card (switch),
+ * or in addition to several (e.g. an automatically popped winning hand).
+ */
+export const toggleFocus = (current: number[], tapped: number): number[] =>
+  current.includes(tapped) ? current.filter((i) => i !== tapped) : current.length <= 1 ? [tapped] : [...current, tapped];

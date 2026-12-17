@@ -78,9 +78,11 @@ describe('session', () => {
     expect(() => createSession((i) => (i === 'bad' ? bad : undefined), 'bad', 1, 1)).toThrow(/duplicate/);
   });
   it('toggleFocus: tap focuses, tap again puts back, tap another switches', () => {
-    expect(toggleFocus(null, 2)).toBe(2);
-    expect(toggleFocus(2, 2)).toBeNull();
-    expect(toggleFocus(2, 4)).toBe(4);
+    expect(toggleFocus([], 2)).toEqual([2]);
+    expect(toggleFocus([2], 2)).toEqual([]);
+    expect(toggleFocus([2], 4)).toEqual([4]);
+    expect(toggleFocus([1, 2, 3], 5)).toEqual([1, 2, 3, 5]); // a popped winning hand keeps its cards
+    expect(toggleFocus([1, 2, 3], 2)).toEqual([1, 3]);
   });
   it('every session deals a fresh shuffle', () => {
     const a = ids(createSession(getMode, 'classic', 1, 54).hands[0]).join();
