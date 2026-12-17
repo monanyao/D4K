@@ -24,17 +24,14 @@ export function createSession(
   if (ids.size !== deck.length) throw new Error(`Mode ${modeId} has duplicate card ids`);
   validateCount(count, mode, deck.length);
   const cards = shuffle(deck, randInt).slice(0, count);
-  return { modeId, count, cards, index: 0, finished: false };
+  return { modeId, count, cards, drawn: 0 };
 }
 
-/** Advance; after the last card the session becomes finished and never reveals another card. */
-export function nextCard(s: Session): Session {
-  if (s.finished) return s;
-  if (s.index < s.cards.length - 1) return { ...s, index: s.index + 1 };
-  return { ...s, finished: true };
+/** Draw the next card from the deck; once the deck is empty nothing more is ever revealed. */
+export function drawCard(s: Session): Session {
+  return s.drawn >= s.cards.length ? s : { ...s, drawn: s.drawn + 1 };
 }
 
-export function prevCard(s: Session): Session {
-  if (s.finished) return { ...s, finished: false };
-  return { ...s, index: Math.max(0, s.index - 1) };
-}
+export const remaining = (s: Session): number => s.cards.length - s.drawn;
+export const isFinished = (s: Session): boolean => s.drawn >= s.cards.length;
+export const currentCard = (s: Session) => (s.drawn > 0 ? s.cards[s.drawn - 1] : null);

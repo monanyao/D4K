@@ -1,6 +1,6 @@
 # Deck for Kids (D4K) — Implementation Plan
 
-**Status (2026-12-17):** Phases 0–5 implemented; automated tests (22 unit/component) and browser smoke tests (file:// and `/D4K/` subpath; 3 locales × 6 viewports; 54-card run) pass locally. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, and confirming the live Pages deployment.
+**Status (2026-12-17):** Phases 0–5 implemented (draw-from-deck animation model added 2026-12-17: Draw/Draw again, no Previous/Next); automated tests (22 unit/component) and browser smoke tests (file:// and `/D4K/` subpath; 3 locales × 6 viewports; 54-card run) pass locally. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, and confirming the live Pages deployment.
 
 Implementation notes: "lint" = `scripts/lint-boundaries.mjs` (core↔modes isolation) + `tsc --noEmit` (no ESLint yet). The portable bundle is produced by `scripts/postbuild.mjs` (inlines JS/CSS into one classic-script `dist/index.html`) and guarded by `scripts/check-dist.mjs`.
 
@@ -48,17 +48,19 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 
 **Done when:** Home works in all languages at 320×568 with no scrolling; Start creates a session.
 
-## Phase 4 — Play and End screens
-- [x] `CardView` (placeholder face first), position `i / N`, Previous/Next (bounds enforced), Home, Restart with in-viewport confirm dialog (focus trap, Esc).
-- [x] End screen: Play again, Home; guarantee no extra card revealed.
+## Phase 4 — Play screen: deck, draw animation, finish
+- [x] `DeckPile` (stack of card backs + "N left"), `CardBack` art, empty dashed slot before the first draw.
+- [x] `Draw` / `Draw again` button using `drawCard`; no Previous/Next; Home; Restart with in-viewport confirm dialog (focus trap, Esc).
+- [x] `DrawnCard`: deck-to-screen fly + flip animation (Web Animations API, ≈750 ms), skipped for `prefers-reduced-motion`.
+- [x] Finished state: "Well done!" message, Play again / Home; guarantee no extra card revealed.
 - [x] Scoped `aria-live="polite"` card announcements in the active locale; language switch mid-session keeps the session.
-- [x] Flow tests: Home → Start → all cards → End → Play again / Home; Restart confirm/cancel.
+- [x] Flow tests: Home → Start → Draw × N → finished → Home; Restart confirm/cancel; draw count/remaining.
 
-**Done when:** full flow works by touch and keyboard in all three languages.
+**Done when:** drawing works by touch and keyboard in all three languages and every draw visibly comes out of the deck.
 
 ## Phase 5 — Art and theme
 - [x] Original/licensed SVG card faces: corners, pips, suit glyphs, face-card art, two distinct Jokers; `assets/LICENSES.md`.
-- [x] Steampunk theme (brass, gears, parchment, teal/plum, lantern glow) across Home, dial, cards, buttons, End screen; friendly, non-scary.
+- [x] Steampunk theme (brass, gears, parchment, teal/plum, lantern glow) across Home, dial, cards, deck, buttons, finished state; friendly, non-scary.
 - [x] Verify contrast (≥ 4.5:1 text, 3:1 UI) and that suit is distinguishable without colour.
 - [x] Inline card art (React SVG components or one inline sprite); base64-inline any raster; keep total `index.html` size reasonable (target < 1.5 MB, optimize SVGs).
 - [x] No external requests.

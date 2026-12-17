@@ -15,9 +15,9 @@ Build **Deck for Kids (D4K)**, a playful, mobile-first card experience for child
 ## 3. Experience and flow
 1. **Landing:** Show Deck for Kids branding, a **language switcher** (English / 中文 / Norsk, each labelled in its own language), a mode selector with **Classic** available and future modes visibly disabled or hidden, and a tactile **rotary telephone-style dial** to choose how many cards to take from the deck (integer **1–54**, default **5**). Show the numeric value clearly and a prominent **Start** button.
 2. **Start:** Create a fresh shuffled Classic deck and draw the selected number without replacement. Enter the game view in place, with no full-page navigation.
-3. **Play:** Display one large, legible card at a time, its position (`3 / 10`), and large **Next** / **Previous** controls. A **Home** control returns to setup; a **Restart** control reshuffles and redraws the same number after confirmation or a clear non-destructive choice.
-4. **End:** After the final card, show a friendly completion state with **Play again** and **Home** actions. Never accidentally reveal an additional card.
-5. **State:** Keep mode, selected count, shuffled draw, and current card index in client-side memory. Reloading may reset the session in MVP; do not persist children's data.
+3. **Play (draw model):** The chosen N cards form a **deck pile** shown on screen with a live "N left" count. The player presses a large **Draw** button (relabelled **Draw again** afterwards) and sees the top card **animated out of the deck** — it flies to the centre of the screen while flipping face-up — and is presented as one large, legible card. There are **no Previous/Next controls**: players never go back, they only draw again. A **Home** control returns to setup; a **Restart** control reshuffles and redraws the same number after confirmation.
+4. **Finish:** When the last card has been drawn the deck pile is gone, the last card stays visible with a friendly "Well done!" message, and **Play again** / **Home** replace Draw. Drawing from an empty deck is impossible; never reveal an additional card.
+5. **State:** Keep mode, selected count, shuffled draw, and number of cards drawn so far in client-side memory. Reloading may reset the session in MVP; do not persist children's data.
 
 ## 4. Mobile interaction contract
 - Fit all essential controls and the current card inside the **visual viewport**, including small phone sizes such as **320 × 568 CSS px** and landscape layouts. Account for safe-area insets and dynamic browser chrome using `100dvh` with a fallback.
@@ -26,8 +26,8 @@ Build **Deck for Kids (D4K)**, a playful, mobile-first card experience for child
 - The language switcher is reachable on landing and in the game view, fits without scrolling, and changes all visible text, accessible labels, live-region announcements, and `<html lang>` immediately without resetting the current session.
 - Use touch targets around **44 × 44 CSS px** or larger, clear focus indicators, readable text, and sufficient contrast. Avoid hover-only behavior.
 - Disable gestures that interfere with interaction only on the dial itself; do not indiscriminately block browser accessibility gestures.
-- Respect `prefers-reduced-motion`; keep transitions short and optional. Do not autoplay sound.
-- No interaction may require scrolling, including setup, card navigation, completion, and any confirmation dialog.
+- The draw animation (≈0.75 s fly + flip) must be implemented with transforms only (no layout shift), must work from `file://`, and is **skipped entirely (instant reveal) under `prefers-reduced-motion`**. It must not block input or the announcement of the card. Keep other transitions short and optional. Do not autoplay sound.
+- No interaction may require scrolling, including setup, drawing, completion, and any confirmation dialog.
 
 ## 5. Classic mode: cards and visual identity
 - **Deck:** 52 unique standard playing cards (13 ranks: A, 2–10, J, Q, K, in each of clubs, diamonds, hearts, spades) plus **2 distinct Jokers** = **54** total.
@@ -118,7 +118,7 @@ type GameMode = {
 - [ ] Classic contains exactly 54 unique cards: 52 standard cards and 2 Jokers.
 - [ ] Dial selects every integer from 1 to 54; the selected number is visible and keyboard/touch accessible.
 - [ ] Starting a session draws exactly N distinct cards from Classic, never more than 54.
-- [ ] Previous/Next stay within bounds; completion and restart behave predictably.
+- [ ] Each press of Draw reveals exactly one new card with a deck-to-screen fly/flip animation (instant with reduced motion); the deck count decreases by one; no more than N cards can be drawn; there is no Previous/Next; completion, Play again and restart behave predictably.
 - [ ] Theme switches through mode configuration, not scattered Classic-specific conditionals.
 - [ ] At 320 × 568, 375 × 667, and representative mobile landscape viewports, all interactions fit without page scrolling or clipped controls.
 - [ ] All three languages (en, zh-CN, nb) are selectable, translate every visible string and accessible label, and fit at 320 × 568 without scrolling or clipping; switching language mid-session keeps the current card and index.
@@ -131,7 +131,7 @@ type GameMode = {
 1. Scaffold Vite/React/TypeScript, GitHub Pages workflow, responsive single-screen shell, and the i18n provider with en/zh-CN/nb catalogs.
 2. Implement mode registry and isolated Classic deck with unit tests.
 3. Build the accessible rotary-inspired card-count selector and setup screen.
-4. Build card viewer, navigation, restart, and completion states.
+4. Build deck pile, draw animation, card viewer, restart, and finish states.
 5. Apply the child-friendly Victorian Gothic steampunk art direction.
 6. Test small screens, accessibility, shuffle integrity, and production deployment.
 

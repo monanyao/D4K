@@ -1,6 +1,6 @@
 # Deck for Kids (D4K)
 
-A playful, mobile-first card-drawing game (Classic 54-card deck) in English, 中文 and Norsk.
+A playful, mobile-first card-drawing game (Classic 54-card deck) in English, 中文 and Norsk. Pick how many cards with a rotary dial, then press **Draw** — each card flies out of the deck pile and flips onto the table. No going back, just draw again.
 
 - **Play online:** https://monanyao.github.io/D4K/
 - **Play offline / portable:** build once, then double-click `dist/index.html` (no server needed). CI also publishes `D4K-portable.zip` as a build artifact.

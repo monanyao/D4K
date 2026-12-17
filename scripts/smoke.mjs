@@ -53,15 +53,19 @@ async function run(browser, url, label, { network }) {
       if (!(await page.getByRole('button', { name: startText, exact: true }).isVisible())) fail(`${tag}: Start missing`);
       await layoutProblems(page, `${tag} home`);
       await page.getByRole('button', { name: startText, exact: true }).click();
+      await page.waitForSelector('.slot');
+      await layoutProblems(page, `${tag} play (before draw)`);
+      await page.locator('.draw').click();
       await page.waitForSelector('[role=img]');
-      await layoutProblems(page, `${tag} play`);
+      await page.waitForTimeout(900);
+      await layoutProblems(page, `${tag} play (after draw)`);
       // open restart dialog and check it fits, then cancel via Escape
       await page.locator('.play-bar .btn').last().click();
       await page.waitForSelector('[role=dialog]');
       await layoutProblems(page, `${tag} dialog`);
       await page.keyboard.press('Escape');
-      for (let i = 0; i < 5; i++) await page.locator('.nav .btn').last().click();
-      await page.waitForSelector('.end-card');
+      for (let i = 0; i < 4; i++) await page.locator('.draw').click();
+      await page.waitForSelector('.play-bar.finished');
       await layoutProblems(page, `${tag} end`);
       if (errors.length) fail(`${tag}: console errors ${errors.join('; ')}`);
       const external = reqs.filter((u) => !(u === url || u.startsWith('data:') || (network ? u.startsWith(new URL(url).origin) : false)));
@@ -80,12 +84,12 @@ async function run(browser, url, label, { network }) {
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   const labels = [];
   for (let i = 0; i < 54; i++) {
+    await page.locator('.draw').click();
     labels.push(await page.locator('[role=img]').getAttribute('aria-label'));
-    await page.locator('.nav .btn').last().click();
   }
-  await page.waitForSelector('.end-card');
+  await page.waitForSelector('.play-bar.finished');
   if (new Set(labels).size !== 54) fail(`${label}: expected 54 unique cards, got ${new Set(labels).size}`);
-  console.log(`  54-card run: ${new Set(labels).size} unique labels, end screen shown`);
+  console.log(`  54-card run: ${new Set(labels).size} unique labels, finished state shown`);
   await ctx.close();
 }
 

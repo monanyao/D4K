@@ -59,8 +59,8 @@ type GameMode = {
   minDraw: number;
   maxDraw: number;
 };
-type Session = { modeId: string; count: number; cards: Card[]; index: number; finished: boolean };
-type Screen = 'home' | 'play' | 'end';
+type Session = { modeId: string; count: number; cards: Card[]; drawn: number }; // current card = cards[drawn - 1]; drawn 0 = nothing drawn yet
+type Screen = 'home' | 'play'; // 'play' has two states: drawing and finished (drawn === count)
 ```
 
 ### 3.2 Rules
@@ -78,16 +78,19 @@ type Screen = 'home' | 'play' | 'end';
 - Start → `createSession` → screen `play` in place (no navigation, no history entries).
 
 ### 4.2 Play
-- One large card, position `i / N` (locale-formatted), **Previous** / **Next**, **Home**, **Restart**, language switcher.
-- Previous disabled at index 0. Next on the last card goes to `end`; the final card is shown before `end` and no extra card is ever revealed.
-- **Restart** opens an in-viewport confirm dialog (Cancel / Restart); on confirm creates a new session with the same mode and count at index 0. Dialog traps focus, closes on Esc, needs no scrolling.
+- **Deck pile:** a small stack of card backs in the top bar with a localized "{n} left" caption ("Deck is empty" at 0). The stack shows up to 3 layers.
+- **Before the first draw:** the stage shows an empty dashed card slot; the only primary action is **Draw a card**.
+- **Draw:** one press of **Draw a card** / **Draw again** calls `drawCard` (drawn + 1), remaining decreases by one, and the new card is presented large in the stage. **No Previous/Next**; past cards are not revisitable.
+- **Draw animation:** the new card element animates from the deck pile's on-screen rect to its final place (translate + scale + `rotateY` flip from back to face, ≈750 ms, ease-out, small arc) using the Web Animations API on the card's inner element (measured with `getBoundingClientRect`; no layout shift). Both faces exist (back + front, `backface-visibility: hidden`). Skipped when `prefers-reduced-motion: reduce` or when `Element.animate` is unavailable; the card is then shown instantly. The card is announced immediately, not after the animation. Pressing Draw during an animation cancels it and starts the next one.
+- Controls: **Home**, **Restart**, language switcher, **Draw**. Draw is the dominant button (≥ 56 px tall).
+- **Restart** opens an in-viewport confirm dialog (Cancel / Restart); on confirm creates a new session with the same mode and count with 0 drawn. Dialog traps focus, closes on Esc, needs no scrolling.
 - **Home** returns to setup (session discarded; dial keeps last chosen count in memory).
 
-### 4.3 End
-- Friendly completion message, **Play again** (new session, same mode/count), **Home**.
+### 4.3 Finished
+- When `drawn === count`: the deck pile and Draw button are replaced by a friendly "Well done! You drew all {n} cards." message in the top bar and **Play again** (new session, same mode/count) / **Home** buttons. The last card stays visible. `drawCard` on a finished session is a no-op.
 
 ### 4.4 State
-In-memory React state only (`mode`, `count`, `cards`, `index`, `locale`). No cookies, localStorage, IndexedDB, or network storage. Reload resets everything.
+In-memory React state only (`mode`, `count`, `cards`, `drawn`, `locale`). No cookies, localStorage, IndexedDB, or network storage. Reload resets everything.
 
 ## 5. Rotary dial component
 - Visual: brass telephone-style dial with finger holes and a rotating ring; large numeric readout.
@@ -121,7 +124,7 @@ Victorian Gothic steampunk for kids: brass gears, clockwork, ornate frames, warm
 - One catalog per locale, flat or namespaced string keys, identical key sets. `en.ts` defines the type; `zh-CN.ts` and `nb.ts` are typed against it (missing key = compile error).
 - Interpolation via simple `{name}` placeholders; counts and positions use `Intl.NumberFormat`; plurals use `Intl.PluralRules` (Norwegian and English: one/other; Chinese: other).
 - No user-facing literal strings in components. Card ids/ranks/suits are never translated; labels are computed on render via `mode.cardLabel(card, locale)`.
-- On switch: update context → rerender, set `document.documentElement.lang`, set `document.title`, announce politely ("Language: Norsk"). Session, index, and dial value are preserved.
+- On switch: update context → rerender, set `document.documentElement.lang`, set `document.title`, announce politely ("Language: Norsk"). Session (cards and drawn count) and dial value are preserved.
 
 ### 7.3 Core strings (initial catalog)
 | Key | en | zh-CN | nb |
@@ -135,8 +138,10 @@ Victorian Gothic steampunk for kids: brass gears, clockwork, ornate frames, warm
 | `dial.value` | {n, plural, one {# card} other {# cards}} | {n} 张牌 | {n, plural, one {# kort} other {# kort}} |
 | `dial.inc` / `dial.dec` | More cards / Fewer cards | 增加 / 减少 | Flere kort / Færre kort |
 | `action.start` | Start | 开始 | Start |
-| `action.next` | Next | 下一张 | Neste |
-| `action.prev` | Previous | 上一张 | Forrige |
+| `action.draw` | Draw a card | 抽一张牌 | Trekk et kort |
+| `action.drawAgain` | Draw again | 再抽一张 | Trekk igjen |
+| `deck.left` | {n} left | 剩 {n} 张 | {n} igjen |
+| `deck.empty` | Deck is empty | 牌已抽完 | Stokken er tom |
 | `action.home` | Home | 首页 | Hjem |
 | `action.restart` | Restart | 重新开始 | Start på nytt |
 | `action.playAgain` | Play again | 再玩一次 | Spill igjen |
@@ -177,7 +182,7 @@ Label patterns: en `"{rank} of {suit}"` → "Queen of hearts"; zh-CN `"{suit}{ra
 ## 9. Accessibility
 - Semantic `<button>`s with localized accessible names; card region uses `aria-live="polite"` announcing "{position}: {card label}"; the live region is scoped to the card viewer (not the whole page).
 - Color is never the only suit/state cue. Contrast per §6.3. Screen-reader-only text for card faces; decorative art is `aria-hidden`.
-- Keyboard: full operation by keyboard; dialog focus trap and restoration; `Enter`/`Space` activate buttons; ← / → on the play screen may map to Previous/Next.
+- Keyboard: full operation by keyboard; dialog focus trap and restoration; `Enter`/`Space` activate buttons (Draw is a normal button). The animated card is purely visual; the live region announces "Card {i} of {n}: {label}" and, on the last card, the completion message.
 - Child-safe: no ads, tracking, external links in the play flow, or personal data.
 
 ## 10. Privacy and licensing
@@ -188,13 +193,14 @@ No network calls at runtime, no storage APIs, no analytics. Asset provenance and
 ### 11.1 Unit (Vitest)
 - Deck: exactly 54 cards, unique ids, 52 standard + 2 Jokers, 13 ranks × 4 suits, Jokers' suit `null`.
 - Shuffle: output is a permutation; input unmutated; distribution sanity test with seeded/stubbed RNG; rejection sampling has no modulo bias.
-- Session: draws N distinct cards for N = 1…54; rejects 0, 55, non-integers, unknown mode; new session resets index; Previous/Next clamping; `end` reached exactly after last card.
+- Session: draws N distinct cards for N = 1…54; rejects 0, 55, non-integers, unknown mode; new session starts with 0 drawn; `drawCard` reveals exactly one card per call, decrements `remaining`, never exceeds N and is a no-op when finished; all N drawn cards are distinct.
 - Mode isolation: two `createDeck()` calls return independent arrays; mutating one does not affect another; `core/` has no import of `modes/` (lint rule or test).
 - i18n: catalogs have identical key sets; `detectLocale` cases (`zh-CN`, `zh-TW`→`zh-CN`, `nb-NO`, `nn`, `no`, `en-GB`, `fr`→`en`, empty→`en`); `cardLabel` returns a non-empty, unique label for all 54 cards in all three locales; switching locale does not alter session cards or index.
 
 ### 11.2 Component / e2e (Vitest + Testing Library; Playwright optional)
 - Dial reachable and operable via keyboard, buttons, and pointer drag; every value 1–54 selectable.
-- Full flow: Home → Start → Next through all N → End → Play again / Home; Restart confirm/cancel.
+- Full flow: Home → Start (empty slot, "N left") → Draw × N (card shown each time, count decreases, no Previous/Next) → finished message → Play again / Home; Restart confirm/cancel. In the real-browser smoke test the animation runs (Web Animations API) and layout checks run both before and after a draw.
+- Reduced motion: with `prefers-reduced-motion`, the card appears with no animation.
 - Language switch on Home and in Play updates text, `lang`, and live-region output without resetting state.
 - Viewport matrix in §8 × three locales: no document scroll (`scrollHeight ≤ clientHeight`) and no control outside the viewport.
 - Automated a11y checks (axe) on each screen/locale.
@@ -211,7 +217,7 @@ All items from [intend.md §9](intend.md), including the portable `file://` crit
 1. Scaffold Vite/React/TS with the portable build config (§2.1), CI workflow, shell, i18n provider + catalogs.
 2. Core (shuffle/session) + registry + Classic deck/labels with tests.
 3. Dial and Home screen with language switcher.
-4. Play / End screens, confirm dialog.
+4. Play screen: deck pile, draw animation, finished state, confirm dialog.
 5. Steampunk art and theme tokens.
 6. Responsive, a11y, i18n layout verification; production smoke test; deploy.
 

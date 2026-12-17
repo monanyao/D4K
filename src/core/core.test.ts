@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { secureRandomInt, shuffle } from './shuffle';
-import { createSession, nextCard, prevCard } from './session';
+import { createSession, currentCard, drawCard, isFinished, remaining } from './session';
 import { getMode } from '../modes/registry';
 import { createClassicDeck } from '../modes/classic/deck';
 import type { GameMode } from './types';
@@ -46,7 +46,7 @@ describe('session', () => {
       const s = createSession(getMode, 'classic', n);
       expect(s.cards).toHaveLength(n);
       expect(new Set(s.cards.map((c) => c.id)).size).toBe(n);
-      expect(s.index).toBe(0);
+      expect(s.drawn).toBe(0);
     }
   });
   it('rejects bad counts and unknown modes', () => {
@@ -57,21 +57,23 @@ describe('session', () => {
     const bad: GameMode = { ...getMode('classic')!, id: 'bad', createDeck: () => [{ id: 'x', rank: 'A', suit: 'S' }, { id: 'x', rank: 'A', suit: 'S' }] };
     expect(() => createSession((i) => (i === 'bad' ? bad : undefined), 'bad', 1)).toThrow(/duplicate/);
   });
-  it('navigates within bounds and finishes after the last card without revealing another', () => {
+  it('draws one card at a time, tracks remaining, and never reveals more than N', () => {
     let s = createSession(getMode, 'classic', 3);
-    s = prevCard(s);
-    expect(s.index).toBe(0);
-    s = nextCard(nextCard(s));
-    expect(s.index).toBe(2);
-    expect(s.finished).toBe(false);
-    s = nextCard(s);
-    expect(s.finished).toBe(true);
-    expect(s.index).toBe(2);
-    expect(nextCard(s)).toBe(s);
-    expect(prevCard(s).finished).toBe(false);
+    expect(currentCard(s)).toBeNull();
+    expect(remaining(s)).toBe(3);
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      s = drawCard(s);
+      seen.push(currentCard(s)!.id);
+      expect(remaining(s)).toBe(2 - i);
+    }
+    expect(isFinished(s)).toBe(true);
+    expect(new Set(seen).size).toBe(3);
+    expect(drawCard(s)).toBe(s);
+    expect(s.drawn).toBe(3);
   });
   it('a new session resets the index', () => {
-    expect(createSession(getMode, 'classic', 5).index).toBe(0);
+    expect(createSession(getMode, 'classic', 5).drawn).toBe(0);
   });
 });
 

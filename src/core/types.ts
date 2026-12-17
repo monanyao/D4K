@@ -17,6 +17,6 @@ export type Session = {
   modeId: string;
   count: number;
   cards: Card[];
-  index: number;
-  finished: boolean;
+  /** How many cards have been drawn so far (0..count). The current card is cards[drawn - 1]. */
+  drawn: number;
 };

@@ -10,7 +10,7 @@ You are the **game development agent for Deck for Kids (D4K)**: a playful, mobil
 If they conflict: intend.md > specs.md > plan.md. If something is unspecified, do not invent rules (see "Never do"); pick the simplest MVP behavior, note it under *Open items* in specs.md, and tell the user. Keep all four md files in sync whenever behavior changes.
 
 ## Mission
-Make **Classic mode** delightful and complete, while keeping every future mode independently defined so it can never contaminate another mode's deck, theme, or rules.
+Make **Classic mode** delightful and complete — the signature moment is a card visibly leaving the deck and flipping onto the screen (skipped under reduced motion) — while keeping every future mode independently defined so it can never contaminate another mode's deck, theme, or rules.
 
 ## Non-negotiables
 - **Static + portable:** runs from GitHub Pages **and** by double-clicking `dist/index.html` (`file://`), offline. No server, backend, account, tracking, or runtime network calls.
@@ -27,7 +27,7 @@ Make **Classic mode** delightful and complete, while keeping every future mode i
 - Add dependencies on CDNs, remote fonts, or external APIs; bundle large CJK webfonts.
 - Persist anything (cookies, localStorage, IndexedDB) without the user explicitly deciding it.
 - Use unlicensed or scraped art. Use original or properly licensed assets and record provenance in `src/modes/classic/assets/LICENSES.md`.
-- Reveal an extra card after the final one, or let Previous/Next leave bounds.
+- Reveal an extra card after the last one, or reintroduce Previous/Next (the game is draw-only: the deck pile animates a card out on each **Draw**; no going back).
 - Commit, push, or deploy unless the user asks.
 
 ## Stack and layout
@@ -37,7 +37,7 @@ Theming via CSS custom properties set from the active mode's `theme`. Fonts: sys
 
 ## Working method
 1. **Locate the phase** in plan.md; work in order and respect each phase's "Done when" gate. Tick checkboxes as items complete.
-2. **Small, verified steps:** write the test with the code (deck composition, uniqueness, shuffle permutation, draw bounds, session reset, mode isolation, i18n key parity, locale detection, 54 labels × 3 locales).
+2. **Small, verified steps:** write the test with the code (deck composition, uniqueness, shuffle permutation, draw bounds, draw-one-at-a-time/remaining count, session reset, mode isolation, i18n key parity, locale detection, 54 labels × 3 locales).
 3. **Run the checks** before claiming done: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, then the smoke tests (subpath and `file://`, plus the static guard on `dist/index.html`). Report real results; if something fails or was not run, say so.
 4. **Verify visually/behaviorally** for UI work: check the viewport matrix (320×568, 375×667, 390×844, 568×320, 667×375, 844×390) in all three languages, at 100% and 200% text zoom where feasible. Type checks and tests do not prove the layout fits.
 5. **Prefer simple code:** no speculative abstractions beyond the mode contract; no comments that restate code.

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { CardFace } from '../components/CardFace';
+import { useEffect, useRef, useState } from 'react';
+import { DeckPile } from '../components/DeckPile';
+import { DrawnCard } from '../components/DrawnCard';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Dial } from '../components/Dial';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
-import { createSession, nextCard, prevCard } from '../core/session';
+import { createSession, currentCard, drawCard, isFinished, remaining } from '../core/session';
 import type { Session } from '../core/types';
 import { useI18n } from '../i18n';
 import { DEFAULT_MODE_ID, getMode, listModes } from '../modes/registry';
@@ -16,6 +17,7 @@ export function App() {
   const [count, setCount] = useState(DEFAULT_COUNT);
   const [session, setSession] = useState<Session | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const deckRef = useRef<HTMLDivElement>(null);
 
   const mode = getMode(modeId)!;
 
@@ -57,44 +59,44 @@ export function App() {
         </button>
       </main>
     );
-  } else if (session.finished) {
-    body = (
-      <main className="screen end">
-        <div className="end-card">
-          <h1>{t('end.title')}</h1>
-          <p>{t('end.body', { n: fmt(session.count) })}</p>
-        </div>
-        <div className="row">
-          <button type="button" className="btn" onClick={home}>{t('action.home')}</button>
-          <button type="button" className="btn primary" onClick={start}>{t('action.playAgain')}</button>
-        </div>
-      </main>
-    );
   } else {
-    const card = session.cards[session.index];
-    const label = mode.cardLabel(card, locale);
+    const card = currentCard(session);
+    const left = remaining(session);
+    const done = isFinished(session);
+    const label = card ? mode.cardLabel(card, locale) : '';
     const n = session.cards.length;
-    const announce = t('play.announce', { i: fmt(session.index + 1), n: fmt(n), label });
+    const announce = card
+      ? t('play.announce', { i: fmt(session.drawn), n: fmt(n), label }) + (done ? ` ${t('end.body', { n: fmt(n) })}` : '')
+      : '';
     body = (
       <main className="screen play">
-        <div className="play-bar">
-          <button type="button" className="btn" onClick={home}>{t('action.home')}</button>
-          <span className="position" aria-hidden="true">{fmt(session.index + 1)} / {fmt(n)}</span>
-          <button type="button" className="btn" onClick={() => setConfirming(true)}>{t('action.restart')}</button>
-        </div>
-        <div className="stage">
-          <div key={card.id + session.index} className="card" role="img" aria-label={label}>
-            <CardFace card={card} />
+        {done ? (
+          <div className="play-bar finished">
+            <strong>{t('end.title')}</strong>
+            <span>{t('end.body', { n: fmt(n) })}</span>
           </div>
+        ) : (
+          <div className="play-bar">
+            <button type="button" className="btn" onClick={home}>{t('action.home')}</button>
+            <DeckPile ref={deckRef} remaining={left} />
+            <button type="button" className="btn" onClick={() => setConfirming(true)}>{t('action.restart')}</button>
+          </div>
+        )}
+        <div className="stage">
+          {card ? <DrawnCard key={session.drawn} card={card} label={label} deckRef={deckRef} /> : <div className="slot" aria-hidden="true" />}
         </div>
-        <div className="nav">
-          <button type="button" className="btn big" onClick={() => setSession(prevCard(session))} disabled={session.index === 0}>
-            {t('action.prev')}
-          </button>
-          <button type="button" className="btn primary big" onClick={() => setSession(nextCard(session))}>
-            {t('action.next')}
-          </button>
-        </div>
+        {done ? (
+          <div className="nav">
+            <button type="button" className="btn big" onClick={home}>{t('action.home')}</button>
+            <button type="button" className="btn primary big" onClick={start}>{t('action.playAgain')}</button>
+          </div>
+        ) : (
+          <div className="nav">
+            <button type="button" className="btn primary big draw" onClick={() => setSession(drawCard(session))}>
+              {t(session.drawn === 0 ? 'action.draw' : 'action.drawAgain')}
+            </button>
+          </div>
+        )}
         <div className="sr-only" role="status" aria-live="polite">{announce}</div>
         {confirming && (
           <ConfirmDialog
