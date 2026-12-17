@@ -4,7 +4,7 @@ Derived from [intend.md](intend.md). Normative keywords: **MUST**, **SHOULD**, *
 Status: MVP (Classic mode only). Distribution: GitHub Pages **and** portable `file://` (double-click `index.html`). Languages: English (`en`), Simplified Chinese (`zh-CN`), Norwegian Bokmål (`nb`).
 
 ## 1. Overview
-D4K is a static, mobile-first card-drawing web app hosted on GitHub Pages. The group picks the number of players (1–4) and the cards each player draws (1…⌊54 ÷ players⌋) with two steampunk mechanical number reels. In the game view each player taps their icon to draw: an animation takes cards from the 54-card deck to that player and the deck count drops. Once everyone has drawn, tapping a player icon shows that player's fanned hand; touching a card pops it out and focuses it. No backend, account, tracking, or persistence.
+D4K is a static, mobile-first card-drawing web app hosted on GitHub Pages. The group picks the number of players (1–4) and the cards each player draws (1…⌊54 ÷ players⌋) with two steampunk mechanical number reels. In the game view each player taps their icon to draw: an animation takes cards from the 54-card deck to that player and the deck count drops. Once everyone has drawn, every player's hand appears at the screen edge beside their icon (cards turned toward the table, half off-screen); a Poker / Biggest card / Biggest hand rule (chosen on the landing page) decides the winner, whose winning cards pop out, and players can start a next round from the remaining deck. Touching a card pops it out. No backend, account, tracking, or persistence.
 
 ### Non-goals (MVP)
 Turns, timers, additional modes, service worker/offline, persisted sessions, user accounts, analytics.
@@ -62,13 +62,18 @@ type GameMode = {
   maxDraw: number;
   minPlayers: number;
   maxPlayers: number;
+  rules: { id: string; nameKey: string; descKey: string }[]; // winner rules the player can pick (Classic: poker, card, hand)
+  defaultRule: string;
+  evaluate(ruleId: string, hands: Card[][], locale: Locale): RoundResult; // { winners, details, winning[p] }
 };
 type Session = {
   modeId: string;
   players: number;
   perPlayer: number;                  // cards each player draws
   deckSize: number;                   // full deck, e.g. 54
-  hands: Card[][];                    // hands[p] = cards player p receives when they draw (one shuffle, disjoint slices)
+  order: Card[];                      // the whole shuffled deck; each round deals the next slice
+  round: number;                      // 0-based
+  hands: Card[][];                    // hands[p] = cards player p receives this round (disjoint slices of order)
 };
 // UI state (not in core): drawn: boolean[]; focus: (number | null)[] per player; landed: number (cards that have visually landed during a flight)
 type Screen = 'home' | 'play';
@@ -123,7 +128,7 @@ In-memory React state only (`mode`, `players`, `count`, `session`, `drawn`, `foc
 ## 5. Number reel component (`NumberReel`)
 Used twice on the Home screen (Players, Cards each). Props: `value, min, max, onChange, label, incLabel, decLabel, valueText`. The tens drum is only rendered when `max ≥ 10` (so the Players reel has one drum).
 - **Visual:** a brass housing (copper-edged, riveted) with two **mechanical digit drums** (tens, ones) behind a dark window showing three digits (previous, current, next) with cylindrical shading; red pointers mark the current row; a nameplate under the window shows the localized "Number of cards"; two small gears behind the housing turn continuously by themselves in opposite directions (14 s / 10 s per turn, CSS animation, stopped under reduced motion) and get an extra kick when the value changes. A zero in the tens drum is dimmed. The ones drum repeats 0–9 so 9 → 0 keeps rolling in one direction (odometer carry). Drum motion: `transform: translateY` with a short ease-out (≈0.28 s).
-- **Inputs:** vertical drag on the window (dragging up increases; ≈0.6 cell of travel per step), mouse wheel, keyboard, and two **typewriter keys** attached to the housing: **−** directly above the reel and **+** directly below it (the layout deliberately mirrors the drag direction: the keys are not tied to it). Keys: 50 px round keycaps (44 px in short landscape) — dark outer ring, brass collar, parchment cap with a bold serif glyph, a short brass stem welded to the housing (overlapping it by 8 px), pressed state sinks the cap 2 px, disabled state is desaturated. They are real `<button>`s with localized accessible names ("Fewer …" / "More …").
+- **Inputs:** vertical drag on the window (dragging up increases; ≈0.6 cell of travel per step), mouse wheel, keyboard, and two **typewriter keys** attached to the housing: **−** directly above the reel and **+** directly below it (the layout deliberately mirrors the drag direction: the keys are not tied to it). Keys: 50 px round keycaps (44 px in short landscape) — dark outer ring, brass collar, parchment cap with a centred bar-drawn − / + mark, a short brass stem welded to the housing (overlapping it by 8 px), pressed state sinks the cap 2 px, disabled state is desaturated. They are real `<button>`s with localized accessible names ("Fewer …" / "More …").
 - **Accessibility:** the window is `role="slider"`, focusable, `aria-valuemin=1`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext` (localized, e.g. "5 cards"); ArrowUp/Right +1, ArrowDown/Left −1, PageUp/PageDown ±10, Home/End min/max. The digit drums are `aria-hidden`. The group has a localized label.
 - Sizing uses container query units (`cqh`/`cqw`) so the reel scales to the space left on the setup screen.
 - `touch-action: none` applies only to the reel window; the rest of the page keeps default gestures.
@@ -247,6 +252,7 @@ No network calls at runtime, no storage APIs, no analytics. Asset provenance and
 ### 11.2 Component / e2e (Vitest + Testing Library; Playwright optional)
 - Reels: Players 1–4 and Cards each reachable via keyboard/buttons/drag/wheel; raising players lowers the cards-each maximum (27 → 13) and clamps the value; digit drums roll with the value.
 - Settings: no language buttons are visible by default; the gear opens the panel (`aria-expanded`), Escape closes it, picking a language closes it. `+` is the first and `−` the last child of each reel group.
+- Rules (`modes/classic/rules.test.ts`): card values, Biggest card (jokers, Ace match), Biggest hand totals, Poker categories/kickers/ties/wheel, winning-card indexes; rounds (`nextRound` disjoint slices, stops when too few cards); App: rule switch, verdict, next round, single player, auto-popped winning cards.
 - Reels: `−` is the first and `+` the last child of each reel group (typewriter keys above/below the housing).
 - Full flow: Home → Start (deck "54 left", one icon per player, no hand shown, hint) → tap Player 1 (deck "49 left", icon "✓ 5") → tapping Player 1 again before everyone drew shows no hand → tap Player 2 ("44 left") → **both hands appear at once, each in the same seat as its icon**, no card shared → pop a card in hand 1 and one in hand 2 (independent, two `aria-pressed`), switch inside hand 1, put back; keyboard (arrows, Enter, Escape); odd players are in the left column and even players in the right; single player with 54 cards empties the deck ("Deck is empty") and the 54-card hand appears; Restart confirm/cancel resets to "54 left"; language switch keeps drawn state.
 - In the real-browser smoke test the flight animation runs (layout checked mid-flight), every hand card has a tappable (topmost) area, a 1-player 54-card hand and a 4-player 4 × 13 layout (52 cards on screen) are checked on all six viewports.
@@ -267,7 +273,7 @@ All items from [intend.md §9](intend.md), including the portable `file://` crit
 1. Scaffold Vite/React/TS with the portable build config (§2.1), CI workflow, shell, i18n provider + catalogs.
 2. Core (shuffle/session) + registry + Classic deck/labels with tests.
 3. Number reels (typewriter keys: − above, + below) and Home screen (nameplate, gauges, mode chips) with the settings gear/panel.
-4. Play screen: deck pile, deal animation, fanned hand with pop-out focus, confirm dialog.
+4. Play screen: deck pile, deal animation, edge-held hands with pop-out, rule switch, result and next round, confirm dialog.
 5. Steampunk art: card faces/backs, palette tokens, animated backdrop (pipes, turning cogs, steam), card-index margins.
 6. Responsive, a11y, i18n layout verification; production smoke test; deploy.
 

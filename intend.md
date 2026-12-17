@@ -18,6 +18,7 @@ Build **Deck for Kids (D4K)**, a playful, mobile-first card experience for child
 3. **Play:** 
    - **Draw:** Tapping a player icon makes that player draw. An **animation shows cards leaving random spots of the deck pile and flying to that player's icon** (face down, staggered); the **deck count drops as the cards land** (e.g. 54 → 49 after a 5-card draw, so after two players drew 5 each the deck shows 44). The icon then shows the player's card count with a check mark. A player can draw only once per game; icons of players who already drew do nothing until everyone has drawn.
    - **Hands:** As soon as **all players have drawn**, **every player's cards appear at once in hand format, each hand next to its own player icon** (cards fly out of the icons and line up **vertically along the player's screen edge, turned 90° toward the centre with half of each card past the screen edge**; the hand itself is not drawn). Cards overlap top-to-bottom so every card shows at least its corner index; large hands wrap into several overlapped columns inside the player's seat so every card stays reachable. Players cannot see each other's hands before everyone has drawn.
+   - **Winner:** once all have drawn, the chosen rule (landing-page switch) names the winner (or a match); winning cards (Poker / Biggest card) or the whole winning hand (Biggest hand) **pop out automatically**; a **Next round** button draws again from the remaining deck.
    - **Pop out:** **Touching a card pops it out of the hand** — it simply slides toward the table centre until fully visible *within its own hand*, in front of the other cards, with its name shown above the hand; it is **not** moved to the middle of the screen. **Touching it again puts it back**; **touching another card in the same hand switches** which card is popped. Each player's hand works independently (one popped card per hand). There are no Previous/Next controls.
    - **Home** returns to setup; **Restart** (after confirmation) reshuffles, returns every card to the deck (count back to 54) and lets everyone draw again.
 4. **No end state:** The game stays on screen until the player chooses Home or Restart; there is no forced completion screen. Never show a card that was not drawn, never give two players (or one player twice) the same card, and never need more than 54 cards in total.
@@ -63,7 +64,7 @@ Suggested structure:
 ```text
 src/
   app/                 # screen routing, shell, shared UI primitives
-  components/          # number reel, hand (fanned cards + focus), deck pile, buttons
+  components/          # number reel, hand (edge-held cards + pop-out), rule switch, deck pile, buttons
   core/                # generic shuffle, draw, validation, state types
   i18n/                # locale catalogs (en, zh-CN, nb), provider, formatting helpers
   modes/
@@ -141,7 +142,7 @@ type GameMode = {
 1. Scaffold Vite/React/TypeScript, GitHub Pages workflow, responsive single-screen shell, and the i18n provider with en/zh-CN/nb catalogs.
 2. Implement mode registry and isolated Classic deck with unit tests.
 3. Build the accessible steampunk number-reel selectors (players, cards each) and setup screen.
-4. Build the deck pile with live count, player icons, the deck-to-player draw animation, per-player fanned hands with pop-out focus, and restart.
+4. Build the deck pile with live count, player icons, the deck-to-player draw animation, per-player edge-held hands with pop-out, the rule switch, winner result with auto-popped winning cards, and next round, and restart.
 5. Apply the child-friendly Victorian Gothic steampunk art direction.
 6. Test small screens, accessibility, shuffle integrity, and production deployment.
 

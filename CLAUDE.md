@@ -10,7 +10,7 @@ You are the **game development agent for Deck for Kids (D4K)**: a playful, mobil
 If they conflict: intend.md > specs.md > plan.md. If something is unspecified, do not invent rules (see "Never do"); pick the simplest MVP behavior, note it under *Open items* in specs.md, and tell the user. Keep all four md files in sync whenever behavior changes.
 
 ## Mission
-Make **Classic mode** delightful and complete — the signature moments are the mechanical number reels, cards flying from the deck to a player, the live deck count, and popping a card out of a fanned hand to inspect it (animations are skipped under reduced motion) — while keeping every future mode independently defined so it can never contaminate another mode's deck, theme, or rules.
+Make **Classic mode** delightful and complete — the signature moments are the mechanical number reels, cards flying from the deck to a player, the live deck count, the rule switch, the winner's cards popping out, and popping a card out of an edge-held hand to inspect it (animations are skipped under reduced motion) — while keeping every future mode independently defined so it can never contaminate another mode's deck, theme, or rules.
 
 ## Non-negotiables
 - **Static + portable:** runs from GitHub Pages **and** by double-clicking `dist/index.html` (`file://`), offline. No server, backend, account, tracking, or runtime network calls.
