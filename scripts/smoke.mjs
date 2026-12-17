@@ -20,7 +20,7 @@ async function launch() {
 }
 
 /** Taps a card at a point where it is actually the topmost element (a real finger can only hit visible parts). */
-async function tapCard(page, i, tag) {
+async function tapCard(page, i, tag, soft = false) {
   const pt = await page.evaluate((idx) => {
     const el = document.querySelectorAll('.hcard')[idx];
     const r = el.getBoundingClientRect();
@@ -33,8 +33,9 @@ async function tapCard(page, i, tag) {
     }
     return best;
   }, i);
-  if (!pt) { fail(`${tag}: card ${i} has no tappable area`); return; }
+  if (!pt) { if (!soft) fail(`${tag}: card ${i} has no tappable area`); return false; }
   await page.mouse.click(pt.x, pt.y);
+  return true;
 }
 
 /** Sets players reel (first slider) and cards reel (second slider) via keyboard keys. */
@@ -54,7 +55,9 @@ async function layoutProblems(page, tag) {
       const r = el.getBoundingClientRect();
       if (r.width === 0) continue;
       const name = (el.getAttribute('aria-label') || el.textContent || '').trim();
-      if (r.left < -0.5 || r.top < -0.5 || r.right > w + 0.5 || r.bottom > h + 0.5) out.push(`clipped: ${name}`);
+      // Resting hand cards are held half past the screen edge on purpose; a popped card must be fully on screen.
+      const held = el.classList.contains('hcard') && el.getAttribute('aria-pressed') !== 'true';
+      if (!held && (r.left < -0.5 || r.top < -0.5 || r.right > w + 0.5 || r.bottom > h + 0.5)) out.push(`clipped: ${name}`);
       if (el.tagName === 'BUTTON' && !el.classList.contains('hcard') && (r.width < 43.5 || r.height < 43.5)) out.push(`small target: ${name} ${r.width | 0}x${r.height | 0}`);
     }
     return out;
@@ -97,13 +100,23 @@ async function run(browser, url, label, { network }) {
       await page.waitForTimeout(1900);
       if ((await left()) !== '44') fail(`${tag}: deck should show 44, got ${await left()}`);
       await page.waitForSelector('.hcard'); // all drawn -> every player's hand appears next to their icon
-      await page.waitForTimeout(1600);
+      await page.waitForTimeout(2400); // dealt, then the winning cards pop out
       if ((await page.locator('.hcard').count()) !== 10) fail(`${tag}: expected 2 hands of 5`);
       const all = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
       if (new Set(all).size !== 10) fail(`${tag}: players must hold different cards`);
       const sameSeat = await page.evaluate(() => [...document.querySelectorAll('.seat')].every((seat) => seat.querySelector('.player') && seat.querySelectorAll('.hcard').length === 5));
       if (!sameSeat) fail(`${tag}: each hand must sit in the same seat as its player icon`);
       await layoutProblems(page, `${tag} hands`);
+      // the winner's cards popped out by themselves (Biggest card: one card per winner; 1–2 winners)
+      const auto = await page.locator('.hcard[aria-pressed=true]').count();
+      if (auto < 1 || auto > 2) fail(`${tag}: expected 1-2 winning cards popped automatically, got ${auto}`);
+      await layoutProblems(page, `${tag} winners popped`);
+      for (let k = 0; k < auto; k++) {
+        const idx = await page.evaluate(() => [...document.querySelectorAll('.hcard')].findIndex((e) => e.getAttribute('aria-pressed') === 'true'));
+        await tapCard(page, idx, tag); // put it back
+        await page.waitForTimeout(150);
+      }
+      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 0) fail(`${tag}: winning cards not put back`);
       await tapCard(page, 1, tag); // player 1's hand
       await page.waitForTimeout(700);
       if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 1) fail(`${tag}: card not popped out`);
@@ -111,12 +124,18 @@ async function run(browser, url, label, { network }) {
       await tapCard(page, 7, tag); // player 2's hand, independent
       await page.waitForTimeout(700);
       if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 2) fail(`${tag}: hands must pop cards independently`);
-      await tapCard(page, 3, tag); // switch inside hand 1
+      // switch inside hand 1: tap any other card of hand 1 that the popped card does not cover
+      let switched = false;
+      for (const k of [3, 2, 4, 0]) if (!switched) switched = await tapCard(page, k, tag, true);
+      if (!switched) fail(`${tag}: no other card of hand 1 can be tapped`);
       await page.waitForTimeout(700);
       if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 2) fail(`${tag}: pop did not switch within a hand`);
       await layoutProblems(page, `${tag} two popped`);
-      await tapCard(page, 3, tag);
-      await tapCard(page, 7, tag);
+      for (let k = 0; k < 2; k++) {
+        const idx = await page.evaluate(() => [...document.querySelectorAll('.hcard')].findIndex((e) => e.getAttribute('aria-pressed') === 'true'));
+        if (idx >= 0) await tapCard(page, idx, tag);
+        await page.waitForTimeout(150);
+      }
       await page.waitForTimeout(150);
       if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 0) fail(`${tag}: cards not put back`);
       // restart dialog fits, then cancel via Escape
@@ -136,28 +155,34 @@ async function run(browser, url, label, { network }) {
   await page.goto(url);
   await setReels(page, 'Home', 'End');
   const val = await page.locator('[role=slider]').nth(1).getAttribute('aria-valuenow');
-  if (val !== '54') fail(`${label}: End key gave ${val}`);
+  if (val !== '27') fail(`${label}: End key gave ${val} (2 players -> 27 cards each)`);
+  if ((await page.locator('[role=slider]').nth(0).getAttribute('aria-valuenow')) !== '2') fail(`${label}: Home on players should stop at 2`);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await page.locator('.player').first().click();
-  await page.waitForTimeout(2500);
+  await page.locator('.player').nth(0).click();
+  await page.waitForTimeout(2600);
+  await page.locator('.player').nth(1).click();
+  await page.waitForTimeout(2600);
   if ((await page.locator('.deck-left').textContent()) !== 'Deck is empty') fail(`${label}: deck should be empty after drawing 54`);
   await page.waitForSelector('.hcard'); // everyone drew -> hand is presented automatically
   await page.waitForTimeout(2200);
   const labels = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   if (new Set(labels).size !== 54) fail(`${label}: expected 54 unique cards, got ${new Set(labels).size}`);
   await layoutProblems(page, `${label} 54 cards`);
+  const before = await page.locator('.hcard').nth(30).getAttribute('aria-pressed');
   await tapCard(page, 30, `${label} 54`);
   await page.waitForTimeout(700);
-  if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 1) fail(`${label}: 54-card focus failed`);
+  if ((await page.locator('.hcard').nth(30).getAttribute('aria-pressed')) === before) fail(`${label}: 54-card pop toggle failed`);
   await ctx.close();
-  // a single player holding 54 cards must fit every viewport
+  // two players holding 27 cards each (all 54 cards on screen) must fit every viewport
   for (const [w, h] of VIEWPORTS) {
     const c2 = await browser.newContext({ locale: 'en-US', viewport: { width: w, height: h }, hasTouch: true });
     const p2 = await c2.newPage();
     await p2.goto(url);
     await setReels(p2, 'Home', 'End');
     await p2.getByRole('button', { name: 'Start', exact: true }).click();
-    await p2.locator('.player').first().click();
+    await p2.locator('.player').nth(0).click();
+    await p2.waitForTimeout(2500);
+    await p2.locator('.player').nth(1).click();
     await p2.waitForTimeout(2500);
     await p2.waitForSelector('.hcard');
     await p2.waitForTimeout(2200);

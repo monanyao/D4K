@@ -1,6 +1,6 @@
 # Deck for Kids (D4K) — Implementation Plan
 
-**Status (2026-12-17):** Phases 0–5 implemented. Gameplay: two number reels (players 1–4, cards each) → Start shows the 54-card deck and one icon per player; tapping an icon animates random cards from the deck to that player (deck count drops, e.g. 54 → 49 → 44); after everyone drew, every player's vertical hand appears next to their icon (cards pop out within their own hand). Rule switch (Poker / Biggest card / Biggest hand) on the landing page, winner result with auto-popped winning cards and next round. Settings gear (top-right) replaces the language bar; player icons sit on the left/right sides. Steampunk backdrop, gauges, nameplate. 42 unit/component tests and the browser smoke tests (file:// and `/D4K/`; 3 locales × 6 viewports; 54-card hand) are the verification suite. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, confirm live deployment of the latest commit.
+**Status (2026-12-17):** Phases 0–5 implemented. Gameplay: two number reels (players 2–4, cards each) → Start shows the 54-card deck and one icon per player; tapping an icon animates random cards from the deck to that player (deck count drops, e.g. 54 → 49 → 44); after everyone drew, every player's vertical hand appears next to their icon (cards pop out within their own hand). Rule switch (Poker / Biggest card / Biggest hand) on the landing page, winner result with auto-popped winning cards and next round. Settings gear (top-right) replaces the language bar; player icons sit on the left/right sides. Steampunk backdrop, gauges, nameplate. 42 unit/component tests and the browser smoke tests (file:// and `/D4K/`; 3 locales × 6 viewports; 54-card hand) are the verification suite. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, confirm live deployment of the latest commit.
 
 Implementation notes: "lint" = `scripts/lint-boundaries.mjs` (core↔modes isolation) + `tsc --noEmit` (no ESLint yet). The portable bundle is produced by `scripts/postbuild.mjs` (inlines JS/CSS into one classic-script `dist/index.html`) and guarded by `scripts/check-dist.mjs`.
 
@@ -42,7 +42,7 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 
 ## Phase 3 — Home screen and number reels (players, cards each)
 - [x] App state machine (`home | play | end`), in-memory only; theme tokens applied from the mode.
-- [x] Two reels side by side: Players (1–4, one drum) and Cards each (1…⌊54÷players⌋, clamped when players change); −/+ below each.
+- [x] Two reels side by side: Players (2–4, one drum) and Cards each (1…⌊54÷players⌋, clamped when players change); −/+ below each.
 - [x] `NumberReel` component: two mechanical digit drums (odometer carry), vertical drag + wheel + keyboard (±1, ±10, Home/End) + −/+ buttons, `role=slider` with `aria-valuetext`, turning gears, container-query sizing, `touch-action:none` on the reel only.
 - [x] `SettingsMenu`: gear button (top-right) + popover panel containing `LanguageSwitcher` (English / 中文 / Norsk); closes on pick / Escape / outside tap. No always-visible language bar.
 - [x] Mode selector from registry shares the top row with the gear; big **Start** button.

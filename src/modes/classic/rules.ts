@@ -2,7 +2,7 @@ import type { Card, Locale, RoundResult } from '../../core/types';
 import { classicCardLabel, pokerName, pointsText } from './i18n';
 
 export const CLASSIC_RULES = [
-  { id: 'poker', nameKey: 'rule.poker', descKey: 'rule.poker.desc' },
+  { id: 'poker', nameKey: 'rule.poker', descKey: 'rule.poker.desc', fixedCards: 5 },
   { id: 'card', nameKey: 'rule.card', descKey: 'rule.card.desc' },
   { id: 'hand', nameKey: 'rule.hand', descKey: 'rule.hand.desc' },
 ] as const;

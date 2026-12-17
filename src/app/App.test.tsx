@@ -7,6 +7,11 @@ import { I18nProvider } from '../i18n';
 const setup = (locale: 'en' | 'zh-CN' | 'nb' = 'en') =>
   render(<I18nProvider initial={locale}><App /></I18nProvider>);
 
+/** The winners' cards pop out by themselves; put them all back so a test starts from a calm table. */
+const putAllBack = async (user: ReturnType<typeof userEvent.setup>) => {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('.hcard[aria-pressed="true"]'))) await user.click(el);
+};
+
 const status = () => screen.getAllByRole('status').map((e) => e.textContent).join(' ');
 
 describe('App flow', () => {
@@ -52,8 +57,9 @@ describe('App flow', () => {
     expect(players).toHaveAttribute('aria-valuenow', '3');
     players.focus();
     await user.keyboard('{Home}');
-    expect(players).toHaveAttribute('aria-valuenow', '1');
-    expect(cards).toHaveAttribute('aria-valuemax', '54');
+    expect(players).toHaveAttribute('aria-valuenow', '2'); // every rule needs at least 2 players
+    expect(cards).toHaveAttribute('aria-valuemax', '27');
+    expect(screen.getByRole('button', { name: 'Fewer players' })).toBeDisabled();
   });
 
   it('starts with the full deck and player icons; nothing is drawn automatically', async () => {
@@ -113,6 +119,7 @@ describe('App flow', () => {
     await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
     const c1 = within(screen.getByRole('group', { name: 'Player 1 – Cards' })).getAllByRole('button');
     const c2 = within(screen.getByRole('group', { name: 'Player 2 – Cards' })).getAllByRole('button');
+    await putAllBack(user);
     await user.click(c1[1]);
     expect(c1[1]).toHaveAttribute('aria-pressed', 'true');
     await user.click(c2[2]);
@@ -126,17 +133,16 @@ describe('App flow', () => {
     expect(status()).toContain('back in your hand');
   });
 
-  it('single player, 54 cards: deck empties and the 54-card hand appears next to the icon', async () => {
+  it('two players with 27 cards each: deck empties and both 27-card hands appear next to their icons', async () => {
     const user = userEvent.setup();
     setup();
-    screen.getByRole('slider', { name: 'Players' }).focus();
-    await user.keyboard('{Home}');
     screen.getByRole('slider', { name: 'Cards each' }).focus();
     await user.keyboard('{End}');
     await user.click(screen.getByRole('button', { name: 'Start' }));
     await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
     expect(screen.getByText('Deck is empty')).toBeInTheDocument();
-    const cards = within(screen.getByRole('group', { name: 'Player 1 – Cards' })).getAllByRole('button');
+    const cards = [1, 2].flatMap((n) => within(screen.getByRole('group', { name: `Player ${n} – Cards` })).getAllByRole('button'));
     expect(cards).toHaveLength(54);
     expect(new Set(cards.map((c) => c.getAttribute('aria-label'))).size).toBe(54);
   });
@@ -148,6 +154,7 @@ describe('App flow', () => {
     await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
     await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
     const cards = within(screen.getByRole('group', { name: 'Player 1 – Cards' })).getAllByRole('button');
+    await putAllBack(user);
     cards[0].focus();
     await user.keyboard('{ArrowRight}{Enter}');
     expect(cards[1]).toHaveAttribute('aria-pressed', 'true');
@@ -213,15 +220,38 @@ describe('App flow', () => {
     expect(screen.getByText('39 left')).toBeInTheDocument();
   });
 
-  it('single player gets a result but no winner; rounds stop when the deck is too small', async () => {
+  it('Poker fixes the cards at 5 and locks the reel; other rules give the choice back', async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole('button', { name: 'Fewer players' }));
+    const cards = screen.getByRole('slider', { name: 'Cards each' });
     await user.click(screen.getByRole('radio', { name: 'Poker' }));
+    expect(cards).toHaveAttribute('aria-valuenow', '5');
+    expect(cards).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'More cards' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Fewer cards' })).toBeDisabled();
+    cards.focus();
+    await user.keyboard('{End}');
+    expect(cards).toHaveAttribute('aria-valuenow', '5');
     await user.click(screen.getByRole('button', { name: 'Start' }));
-    await user.click(screen.getByRole('button', { name: /^Player 1: Draw/ }));
-    expect(document.querySelector('.verdict')?.textContent).toMatch(/^Your result: /);
-    expect(screen.getByRole('button', { name: 'Next round' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    expect(screen.getByText('49 left')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Home' }));
+    await user.click(screen.getByRole('radio', { name: 'Biggest card' }));
+    expect(screen.getByRole('slider', { name: 'Cards each' })).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByRole('button', { name: 'More cards' })).toBeEnabled();
+  });
+
+  it('rounds stop when the deck is too small for another', async () => {
+    const user = userEvent.setup();
+    setup();
+    screen.getByRole('slider', { name: 'Players' }).focus();
+    await user.keyboard('{End}');
+    screen.getByRole('slider', { name: 'Cards each' }).focus();
+    await user.keyboard('{End}');
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    for (let p = 1; p <= 4; p++) await user.click(screen.getByRole('button', { name: new RegExp(`^Player ${p}: Draw`) }));
+    expect(screen.queryByRole('button', { name: 'Next round' })).toBeNull();
+    expect(screen.getByText('Not enough cards for another round')).toBeInTheDocument();
   });
 
   it('after the last draw the winning cards pop out by themselves; Biggest hand pops the whole winning hand', async () => {

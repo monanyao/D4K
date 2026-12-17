@@ -10,6 +10,8 @@ type Props = {
   incLabel: string;
   decLabel: string;
   valueText: (n: number) => string;
+  /** The value is fixed by a rule: keys, drag, wheel and keyboard do nothing. */
+  locked?: boolean;
 };
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -31,11 +33,13 @@ function Wheel({ digits, index, dimZero }: { digits: number[]; index: number; di
 }
 
 /** Steampunk mechanical number reel: two brass digit drums. Drag/scroll, keyboard, and +/− buttons. */
-export function NumberReel({ value, min, max, onChange, label, incLabel, decLabel, valueText }: Props) {
+export function NumberReel({ value, min, max, onChange, label, incLabel, decLabel, valueText, locked = false }: Props) {
   const drag = useRef<{ lastY: number; acc: number } | null>(null);
   const windowRef = useRef<HTMLDivElement>(null);
 
-  const set = (v: number) => onChange(clamp(v, min, max));
+  const set = (v: number) => {
+    if (!locked) onChange(clamp(v, min, max));
+  };
 
   const cellPx = () => (windowRef.current?.getBoundingClientRect().height ?? 180) / 3;
 
@@ -77,8 +81,8 @@ export function NumberReel({ value, min, max, onChange, label, incLabel, decLabe
   const kick = { transform: `rotate(${value * 24}deg)` } as CSSProperties;
 
   return (
-    <div className="dial" role="group" aria-label={label}>
-      <button type="button" className="key up" onClick={() => set(value - 1)} disabled={value <= min} aria-label={decLabel}><span>−</span></button>
+    <div className={`dial${locked ? ' locked' : ''}`} role="group" aria-label={label}>
+      <button type="button" className="key up" onClick={() => set(value - 1)} disabled={locked || value <= min} aria-label={decLabel}><span>−</span></button>
       <div className="reel-wrap">
         <div className="reel">
           <svg className="reel-gear g1" viewBox="0 0 100 100" aria-hidden="true" style={kick}>
@@ -100,6 +104,7 @@ export function NumberReel({ value, min, max, onChange, label, incLabel, decLabe
             aria-valuemin={min}
             aria-valuemax={max}
             aria-valuenow={value}
+            aria-disabled={locked || undefined}
             aria-valuetext={valueText(value)}
             onKeyDown={onKeyDown}
             onPointerDown={onPointerDown}
@@ -116,7 +121,7 @@ export function NumberReel({ value, min, max, onChange, label, incLabel, decLabe
           <div className="plate" aria-hidden="true">{label}</div>
         </div>
       </div>
-      <button type="button" className="key down" onClick={() => set(value + 1)} disabled={value >= max} aria-label={incLabel}><span>+</span></button>
+      <button type="button" className="key down" onClick={() => set(value + 1)} disabled={locked || value >= max} aria-label={incLabel}><span>+</span></button>
     </div>
   );
 }

@@ -11,7 +11,8 @@ export type RoundResult = {
   winning: number[][];
 };
 
-export type RuleDef = { id: string; nameKey: string; descKey: string };
+/** `fixedCards`: the rule always deals exactly this many cards each (the player cannot change it). */
+export type RuleDef = { id: string; nameKey: string; descKey: string; fixedCards?: number };
 
 export type GameMode = {
   id: string;

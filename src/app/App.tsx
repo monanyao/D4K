@@ -44,6 +44,8 @@ export function App() {
   const mode = getMode(modeId)!;
   const deckSize = useMemo(() => mode.createDeck().length, [mode]);
   const maxCards = maxPerPlayer(mode, players, deckSize);
+  const fixedCards = mode.rules.find((r) => r.id === ruleId)?.fixedCards;
+  const cardsEach = fixedCards ?? count; // Poker always deals 5; the chosen number comes back with the other rules
 
   // Theme comes from mode configuration only.
   useEffect(() => {
@@ -59,7 +61,7 @@ export function App() {
     setAnnounce('');
   };
   const start = () => {
-    const s = createSession(getMode, modeId, players, count);
+    const s = createSession(getMode, modeId, players, cardsEach);
     resetPlay();
     setSession(s);
     setDrawn(Array(s.players).fill(false));
@@ -188,9 +190,10 @@ export function App() {
             valueText={(n) => t(n === 1 ? 'players.one' : 'players.other', { n: fmt(n) })}
           />
           <NumberReel
-            value={count}
+            value={cardsEach}
             min={mode.minDraw}
             max={maxCards}
+            locked={fixedCards !== undefined}
             onChange={setCount}
             label={t('dial.label')}
             incLabel={t('dial.inc')}

@@ -12,7 +12,7 @@ export const classicMode: GameMode = {
   cardLabel: classicCardLabel,
   minDraw: 1,
   maxDraw: 54,
-  minPlayers: 1,
+  minPlayers: 2,
   maxPlayers: 4,
   rules: CLASSIC_RULES,
   defaultRule: 'card',
