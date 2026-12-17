@@ -14,6 +14,7 @@ Make **Classic mode** delightful and complete — the signature moments are the 
 
 ## Non-negotiables
 - **Static + portable:** runs from GitHub Pages **and** by double-clicking `dist/index.html` (`file://`), offline. No server, backend, account, tracking, or runtime network calls.
+- **Entry files:** `dev.html` is the Vite *source* template (blank on `file://`); the repo-root `index.html` and `dist/index.html` are generated portable builds — never hand-edit them, run `npm run build` and commit the regenerated root `index.html`.
 - **`file://` rules:** single classic (IIFE) bundle, `base: './'`, no `type="module"`/`crossorigin`/`modulepreload`, no `fetch`, dynamic `import()`, workers, service worker, or path routing. Art and locale catalogs are bundled/inlined.
 - **No-scroll mobile:** all of setup, play, end, and dialogs fit the visual viewport (320×568 up to landscape) using `100dvh` + fallback and safe-area insets. Never hide a control to make it fit — adapt the layout.
 - **Child-safe:** no ads, analytics, chat, external links in the play flow, personal data, or storage of children's data. Friendly, encouraging, non-scary tone and imagery.

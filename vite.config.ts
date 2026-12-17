@@ -12,6 +12,7 @@ export default defineConfig({
     cssCodeSplit: false,
     assetsInlineLimit: 100_000_000,
     rollupOptions: {
+      input: 'dev.html', // source template; scripts/postbuild.mjs turns the build into the portable index.html
       output: { format: 'iife', codeSplitting: false },
     },
   },

@@ -13,6 +13,7 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 - [x] **Portable build config (specs §2.1):** Vite `base: './'`; Rollup `format: 'iife'`, `inlineDynamicImports: true`, `build.modulePreload: false`; add `vite-plugin-singlefile` so `dist/index.html` is self-contained; post-build step strips `type="module"`/`crossorigin`.
 - [x] No runtime CDN references, `fetch`, dynamic `import()`, workers, or service worker.
 - [x] Verify the empty shell opens by double-clicking `dist/index.html` before building anything else.
+- [x] Source template is `dev.html`; postbuild also writes the portable build to the repo-root `index.html` (committed) so double-clicking it works; opening `dev.html` directly is blank by design.
 - [x] Folder skeleton per specs §3 (`app`, `components`, `core`, `i18n`, `modes/classic`, `styles`, `public/icons`).
 - [x] Lint rule forbidding `core/` → `modes/` imports and `modes/*` → other modes.
 - [x] `.github/workflows/deploy.yml`: lint → typecheck → test → build → smoke tests (subpath + `file://`) → deploy to Pages (on push to `main`); upload `D4K-portable.zip` artifact.

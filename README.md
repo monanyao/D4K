@@ -3,15 +3,15 @@
 A playful, mobile-first card game (Classic 54-card deck) in English, 中文 and Norsk, with a steampunk look. Roll the brass number reel to choose how many cards, press **Start**, and the cards are dealt into a fanned hand. Tap a card to pop it out, tap it again to put it back, or tap another card to switch.
 
 - **Play online:** https://monanyao.github.io/D4K/
-- **Play offline / portable:** build once, then double-click `dist/index.html` (no server needed). CI also publishes `D4K-portable.zip` as a build artifact.
+- **Play offline / portable:** double-click **`index.html` in the repo root** (or `dist/index.html`) — it is the pre-built, self-contained game, no server needed. `npm run build` regenerates both. (`dev.html` is the *source* template for Vite; opening it directly shows a blank page.) CI also publishes `D4K-portable.zip` as a build artifact.
 
 ## Develop
 ```bash
 npm ci
-npm run dev        # dev server
+npm run dev        # dev server (serves dev.html)
 npm run lint       # architecture boundaries + typecheck
 npm test           # unit + component tests
-npm run build      # typecheck, bundle, inline into one dist/index.html, static guard
+npm run build      # typecheck, bundle, inline into one self-contained dist/index.html (+ copy to ./index.html), static guard
 npm run smoke      # file:// + /D4K/ subpath browser smoke tests (needs Edge/Chrome or CHROMIUM_PATH)
 ```
 

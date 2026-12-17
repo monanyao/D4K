@@ -22,6 +22,8 @@ Scoring, turns, timers, win conditions, additional modes, service worker/offline
 | Browsers | Current mobile Safari (iOS) and Chrome (Android); desktop evergreen as a bonus |
 
 ### 2.1 Portable (`file://`) constraints
+The Vite source template is `dev.html` (it references `/src/main.tsx` as a module, so it is blank on `file://`). `scripts/postbuild.mjs` turns the build into one self-contained classic-script file, writes it to `dist/index.html` **and** to the repo-root `index.html` (committed), so double-clicking the root `index.html` always runs the latest build. `npm run dev` serves `dev.html`.
+
 Browsers treat `file://` pages as opaque origins, so the following are **forbidden** in the app:
 - `<script type="module">`, `crossorigin` attributes, `modulepreload`, dynamic `import()`, code-split chunks.
 - `fetch()`/XHR of local files (e.g. JSON catalogs, SVG files) — locale catalogs and card art are compiled into the bundle instead.

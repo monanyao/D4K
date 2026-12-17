@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --open /dev.html",
     "typecheck": "tsc --noEmit",
     "lint": "node scripts/lint-boundaries.mjs && tsc --noEmit",
     "test": "vitest run",
