@@ -19,6 +19,24 @@ async function launch() {
   throw new Error('No Chromium-based browser found (set CHROMIUM_PATH)');
 }
 
+/** Taps a card at a point where it is actually the topmost element (a real finger can only hit visible parts). */
+async function tapCard(page, i, tag) {
+  const pt = await page.evaluate((idx) => {
+    const el = document.querySelectorAll('.hcard')[idx];
+    const r = el.getBoundingClientRect();
+    let best = null, bestScore = -1;
+    for (let fx = 0.05; fx < 1; fx += 0.05) for (let fy = 0.05; fy < 1; fy += 0.05) {
+      const x = r.left + r.width * fx, y = r.top + r.height * fy;
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+      const top = document.elementFromPoint(x, y)?.closest('.hcard');
+      if (top === el) { const score = 1 - Math.abs(fx - 0.5) * 0.1; if (score > bestScore) { bestScore = score; best = { x, y }; } }
+    }
+    return best;
+  }, i);
+  if (!pt) { fail(`${tag}: card ${i} has no tappable area`); return; }
+  await page.mouse.click(pt.x, pt.y);
+}
+
 async function layoutProblems(page, tag) {
   const p = await page.evaluate(() => {
     const w = innerWidth, h = innerHeight, out = [];
@@ -29,7 +47,7 @@ async function layoutProblems(page, tag) {
       if (r.width === 0) continue;
       const name = (el.getAttribute('aria-label') || el.textContent || '').trim();
       if (r.left < -0.5 || r.top < -0.5 || r.right > w + 0.5 || r.bottom > h + 0.5) out.push(`clipped: ${name}`);
-      if (el.tagName === 'BUTTON' && (r.width < 43.5 || r.height < 43.5)) out.push(`small target: ${name} ${r.width | 0}x${r.height | 0}`);
+      if (el.tagName === 'BUTTON' && !el.classList.contains('hcard') && (r.width < 43.5 || r.height < 43.5)) out.push(`small target: ${name} ${r.width | 0}x${r.height | 0}`);
     }
     return out;
   });
@@ -53,20 +71,25 @@ async function run(browser, url, label, { network }) {
       if (!(await page.getByRole('button', { name: startText, exact: true }).isVisible())) fail(`${tag}: Start missing`);
       await layoutProblems(page, `${tag} home`);
       await page.getByRole('button', { name: startText, exact: true }).click();
-      await page.waitForSelector('.slot');
-      await layoutProblems(page, `${tag} play (before draw)`);
-      await page.locator('.draw').click();
-      await page.waitForSelector('[role=img]');
-      await page.waitForTimeout(900);
-      await layoutProblems(page, `${tag} play (after draw)`);
-      // open restart dialog and check it fits, then cancel via Escape
+      await page.waitForSelector('.hcard');
+      if ((await page.locator('.hcard').count()) !== 5) fail(`${tag}: expected 5 cards in hand`);
+      await page.waitForTimeout(1500); // deal animation
+      await layoutProblems(page, `${tag} hand`);
+      await tapCard(page, 1, tag);
+      await page.waitForTimeout(700);
+      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 1) fail(`${tag}: card not focused`);
+      await layoutProblems(page, `${tag} focused`);
+      await tapCard(page, 3, tag);
+      await page.waitForTimeout(700);
+      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 1) fail(`${tag}: focus did not switch`);
+      await tapCard(page, 3, tag);
+      await page.waitForTimeout(100);
+      if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 0) fail(`${tag}: card not put back`);
+      // restart dialog fits, then cancel via Escape
       await page.locator('.play-bar .btn').last().click();
       await page.waitForSelector('[role=dialog]');
       await layoutProblems(page, `${tag} dialog`);
       await page.keyboard.press('Escape');
-      for (let i = 0; i < 4; i++) await page.locator('.draw').click();
-      await page.waitForSelector('.play-bar.finished');
-      await layoutProblems(page, `${tag} end`);
       if (errors.length) fail(`${tag}: console errors ${errors.join('; ')}`);
       const external = reqs.filter((u) => !(u === url || u.startsWith('data:') || (network ? u.startsWith(new URL(url).origin) : false)));
       if (external.length) fail(`${tag}: unexpected requests ${external.join(', ')}`);
@@ -82,15 +105,29 @@ async function run(browser, url, label, { network }) {
   const val = await page.locator('[role=slider]').getAttribute('aria-valuenow');
   if (val !== '54') fail(`${label}: End key gave ${val}`);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  const labels = [];
-  for (let i = 0; i < 54; i++) {
-    await page.locator('.draw').click();
-    labels.push(await page.locator('[role=img]').getAttribute('aria-label'));
-  }
-  await page.waitForSelector('.play-bar.finished');
+  await page.waitForSelector('.hcard');
+  await page.waitForTimeout(2200);
+  const labels = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   if (new Set(labels).size !== 54) fail(`${label}: expected 54 unique cards, got ${new Set(labels).size}`);
-  console.log(`  54-card run: ${new Set(labels).size} unique labels, finished state shown`);
+  await layoutProblems(page, `${label} 54 cards`);
+  await tapCard(page, 30, `${label} 54`);
+  await page.waitForTimeout(700);
+  if ((await page.locator('.hcard[aria-pressed=true]').count()) !== 1) fail(`${label}: 54-card focus failed`);
   await ctx.close();
+  // 54 cards must fit every viewport
+  for (const [w, h] of VIEWPORTS) {
+    const c2 = await browser.newContext({ locale: 'en-US', viewport: { width: w, height: h }, hasTouch: true });
+    const p2 = await c2.newPage();
+    await p2.goto(url);
+    await p2.locator('[role=slider]').focus();
+    await p2.keyboard.press('End');
+    await p2.getByRole('button', { name: 'Start', exact: true }).click();
+    await p2.waitForSelector('.hcard');
+    await p2.waitForTimeout(2200);
+    await layoutProblems(p2, `${label} 54 cards ${w}x${h}`);
+    await c2.close();
+  }
+  console.log(`  54-card hand: ${new Set(labels).size} unique labels; fits all viewports`);
 }
 
 const browser = await launch();

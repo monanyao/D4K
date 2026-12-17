@@ -1,6 +1,6 @@
 # Deck for Kids (D4K) — Implementation Plan
 
-**Status (2026-12-17):** Phases 0–5 implemented (draw-from-deck animation model added 2026-12-17: Draw/Draw again, no Previous/Next); automated tests (22 unit/component) and browser smoke tests (file:// and `/D4K/` subpath; 3 locales × 6 viewports; 54-card run) pass locally. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, and confirming the live Pages deployment.
+**Status (2026-12-17):** Phases 0–5 implemented. Current gameplay: number reel → Start deals the cards from a deck pile into a fanned hand (no hand drawn); tap pops a card out/focuses, tap again puts it back, tap another switches. Steampunk backdrop (riveted plate, copper pipes, self-turning cogs, venting steam), gauges and nameplate on the landing page. 24 unit/component tests and the browser smoke tests (file:// and `/D4K/` subpath; 3 locales × 6 viewports; 54-card hand) pass locally. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, and confirming the live Pages deployment of the latest commit.
 
 Implementation notes: "lint" = `scripts/lint-boundaries.mjs` (core↔modes isolation) + `tsc --noEmit` (no ESLint yet). The portable bundle is produced by `scripts/postbuild.mjs` (inlines JS/CSS into one classic-script `dist/index.html`) and guarded by `scripts/check-dist.mjs`.
 
@@ -39,31 +39,34 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 
 **Done when:** all unit tests in specs §11.1 pass.
 
-## Phase 3 — Home screen and rotary dial
+## Phase 3 — Home screen and number reel
 - [x] App state machine (`home | play | end`), in-memory only; theme tokens applied from the mode.
-- [x] `Dial` component: pointer/touch relative-angle drag, keyboard (±1, ±10, Home/End), −/+ buttons, `aria-valuetext`, live-region announcements, `touch-action:none` on the dial only.
+- [x] `NumberReel` component: two mechanical digit drums (odometer carry), vertical drag + wheel + keyboard (±1, ±10, Home/End) + −/+ buttons, `role=slider` with `aria-valuetext`, turning gears, container-query sizing, `touch-action:none` on the reel only.
 - [x] `LanguageSwitcher` (English / 中文 / Norsk), mode selector from registry, big **Start** button.
-- [x] Reduced-motion handling for the dial.
+- [x] Reduced-motion handling for the reel.
 - [x] Component tests: every value 1–54 reachable via keyboard and buttons.
 
 **Done when:** Home works in all languages at 320×568 with no scrolling; Start creates a session.
 
-## Phase 4 — Play screen: deck, draw animation, finish
-- [x] `DeckPile` (stack of card backs + "N left"), `CardBack` art, empty dashed slot before the first draw.
-- [x] `Draw` / `Draw again` button using `drawCard`; no Previous/Next; Home; Restart with in-viewport confirm dialog (focus trap, Esc).
-- [x] `DrawnCard`: deck-to-screen fly + flip animation (Web Animations API, ≈750 ms), skipped for `prefers-reduced-motion`.
-- [x] Finished state: "Well done!" message, Play again / Home; guarantee no extra card revealed.
-- [x] Scoped `aria-live="polite"` card announcements in the active locale; language switch mid-session keeps the session.
-- [x] Flow tests: Home → Start → Draw × N → finished → Home; Restart confirm/cancel; draw count/remaining.
+## Phase 4 — Play screen: deck, hand, pop-out focus
+- [x] `core/handLayout.ts`: pure geometry for the fanned hand (single tilted row or several overlapped rows), focus area, tilt-aware bounds; unit-tested for N = 1…54 on several table sizes.
+- [x] `Hand`: cards dealt from the `DeckPile` (staggered fly + flip), `aria-pressed` toggle buttons, roving tabindex keyboard model, Escape puts back, live announcements.
+- [x] `toggleFocus` (tap focuses; tap again puts back; tap another switches); focused card enlarged in the focus area with its name; dashed slot + hint before any focus.
+- [x] Home; Restart with in-viewport confirm dialog (focus trap, Esc) that reshuffles and redeals.
+- [x] Flow tests: deal N cards, pick/switch/put back, keyboard, restart, language switch keeps focus.
 
-**Done when:** drawing works by touch and keyboard in all three languages and every draw visibly comes out of the deck.
+**Done when:** every card in a hand of 1–54 can be picked out and put back by touch and keyboard in all three languages, with no scrolling or clipping.
 
 ## Phase 5 — Art and theme
 - [x] Original/licensed SVG card faces: corners, pips, suit glyphs, face-card art, two distinct Jokers; `assets/LICENSES.md`.
-- [x] Steampunk theme (brass, gears, parchment, teal/plum, lantern glow) across Home, dial, cards, deck, buttons, finished state; friendly, non-scary.
+- [x] Steampunk palette (blue-slate iron, copper/brass, parchment, verdigris, amber glow) across Home, reel, cards, deck, hand, buttons; friendly, non-scary.
 - [x] Verify contrast (≥ 4.5:1 text, 3:1 UI) and that suit is distinguishable without colour.
 - [x] Inline card art (React SVG components or one inline sprite); base64-inline any raster; keep total `index.html` size reasonable (target < 1.5 MB, optimize SVGs).
 - [x] No external requests.
+
+- [x] Animated backdrop (`Background`): riveted plate, copper pipes, five self-turning cogs, two steam vents; CSS-only animation, hidden/stopped under reduced motion.
+- [x] Landing details: nameplate with two animated gauges, riveted brass reel housing, copper Start plate with turning gear.
+- [x] Card index margin fix: rank/suit corner indices keep a clear gap from the border (incl. "10").
 
 **Done when:** all 54 cards render legibly at 320 px width; theme applied only via mode tokens.
 
@@ -90,7 +93,9 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 ## Risks and mitigations
 | Risk | Mitigation |
 |---|---|
-| Dial drag unusable on touch | Relative-angle drag plus always-visible −/+ and keyboard fallbacks |
+| Reel drag unusable on touch | Vertical drag + wheel plus always-visible −/+ and keyboard fallbacks |
+| 54 overlapped cards are hard to tap | Multi-row layout keeps ≥ 26 px per card; focus preview shows the card large; keyboard roving; smoke test checks every card has a tappable area; scrub-to-select is a possible follow-up |
+| Animated backdrop hurts battery/perf or readability | CSS transform/opacity only, low-opacity cogs/steam behind content, stopped under reduced motion |
 | No-scroll layout breaks with long text or 200% zoom | Adaptive layouts, `clamp()`, landscape rearrangement; test the matrix early (start in Phase 3, not Phase 6) |
 | Dynamic browser chrome on iOS | `100dvh` with fallback; test on real devices |
 | Translation quality | Native-speaker review before release |

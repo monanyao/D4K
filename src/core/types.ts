@@ -16,7 +16,6 @@ export type GameMode = {
 export type Session = {
   modeId: string;
   count: number;
+  /** The dealt hand, in order. */
   cards: Card[];
-  /** How many cards have been drawn so far (0..count). The current card is cards[drawn - 1]. */
-  drawn: number;
 };

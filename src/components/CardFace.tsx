@@ -37,10 +37,10 @@ function Corner({ card, color, flip }: { card: Card; color: string; flip?: boole
   const small = label.length > 1;
   return (
     <g fill={color} transform={flip ? `rotate(180 ${W / 2} ${H / 2})` : undefined}>
-      <text x="26" y="52" textAnchor="middle" fontFamily={SERIF} fontWeight="700" fontSize={small ? 36 : 44}>
+      <text x="38" y="58" textAnchor="middle" fontFamily={SERIF} fontWeight="700" fontSize={small ? 34 : 42}>
         {label}
       </text>
-      <Suit suit={card.suit as string} x={26} y={82} size={30} />
+      <Suit suit={card.suit as string} x={38} y={86} size={28} />
     </g>
   );
 }
@@ -84,7 +84,7 @@ function Joker({ id }: { id: string }) {
       <text x="125" y="300" textAnchor="middle" fontFamily={SERIF} fontWeight="700" fontSize="30" fill={main} letterSpacing="3">
         JOKER
       </text>
-      <text x="26" y="52" textAnchor="middle" fontFamily={SERIF} fontWeight="700" fontSize="40" fill={main}>
+      <text x="38" y="58" textAnchor="middle" fontFamily={SERIF} fontWeight="700" fontSize="34" fill={main}>
         ★
       </text>
     </g>

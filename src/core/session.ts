@@ -24,14 +24,8 @@ export function createSession(
   if (ids.size !== deck.length) throw new Error(`Mode ${modeId} has duplicate card ids`);
   validateCount(count, mode, deck.length);
   const cards = shuffle(deck, randInt).slice(0, count);
-  return { modeId, count, cards, drawn: 0 };
+  return { modeId, count, cards };
 }
 
-/** Draw the next card from the deck; once the deck is empty nothing more is ever revealed. */
-export function drawCard(s: Session): Session {
-  return s.drawn >= s.cards.length ? s : { ...s, drawn: s.drawn + 1 };
-}
-
-export const remaining = (s: Session): number => s.cards.length - s.drawn;
-export const isFinished = (s: Session): boolean => s.drawn >= s.cards.length;
-export const currentCard = (s: Session) => (s.drawn > 0 ? s.cards[s.drawn - 1] : null);
+/** Tapping the focused card puts it back (null); tapping any other card focuses it instead. */
+export const toggleFocus = (current: number | null, tapped: number): number | null => (current === tapped ? null : tapped);

@@ -13,28 +13,31 @@ Build **Deck for Kids (D4K)**, a playful, mobile-first card experience for child
 **Gameplay assumption:** Since the rules for using the drawn cards are not yet defined, MVP play means selecting a number of cards, shuffling a standard 54-card deck, and revealing that many unique cards one at a time. Do not implement scoring, turns, timers, or win conditions until specified.
 
 ## 3. Experience and flow
-1. **Landing:** Show Deck for Kids branding, a **language switcher** (English / 中文 / Norsk, each labelled in its own language), a mode selector with **Classic** available and future modes visibly disabled or hidden, and a tactile **rotary telephone-style dial** to choose how many cards to take from the deck (integer **1–54**, default **5**). Show the numeric value clearly and a prominent **Start** button.
-2. **Start:** Create a fresh shuffled Classic deck and draw the selected number without replacement. Enter the game view in place, with no full-page navigation.
-3. **Play (draw model):** The chosen N cards form a **deck pile** shown on screen with a live "N left" count. The player presses a large **Draw** button (relabelled **Draw again** afterwards) and sees the top card **animated out of the deck** — it flies to the centre of the screen while flipping face-up — and is presented as one large, legible card. There are **no Previous/Next controls**: players never go back, they only draw again. A **Home** control returns to setup; a **Restart** control reshuffles and redraws the same number after confirmation.
-4. **Finish:** When the last card has been drawn the deck pile is gone, the last card stays visible with a friendly "Well done!" message, and **Play again** / **Home** replace Draw. Drawing from an empty deck is impossible; never reveal an additional card.
-5. **State:** Keep mode, selected count, shuffled draw, and number of cards drawn so far in client-side memory. Reloading may reset the session in MVP; do not persist children's data.
+1. **Landing:** Show Deck for Kids branding, a **language switcher** (English / 中文 / Norsk, each labelled in its own language), a mode selector with **Classic** available and future modes visibly disabled or hidden, and a tactile **steampunk mechanical number reel** (brass odometer-style drums whose digits roll like a cash register or gas pump, with turning gears) to choose how many cards to take from the deck (integer **1–54**, default **5**). The number shown on the reel is the value; also provide − / + buttons. Show a prominent **Start** button.
+2. **Start:** Create a fresh shuffled Classic deck and take the selected number of cards without replacement. Enter the game view in place, with no full-page navigation. The cards are **dealt from a deck pile into the player's hand** with a short fly-and-flip animation.
+3. **Play (hand model):** All N cards are shown at once, **fanned out like a hand of cards held in the player's hand — but the hand itself is not drawn**. Cards overlap so every card shows at least its corner index; large hands wrap into several overlapped rows so every card stays reachable. **Touching a card pops it out of the hand** and presents it **focused** — large, centred in a focus area above the hand, with its name — and its slot in the hand is left empty. **Touching the focused card again puts it back** into the hand. **Touching another card in the hand switches the focus** (the previous card returns to the hand, the new one pops out). Only one card is focused at a time; there are no Previous/Next or Draw controls and no scoring. A **Home** control returns to setup; a **Restart** control reshuffles and redeals the same number after confirmation.
+4. **No end state:** The hand stays on screen until the player chooses Home or Restart; there is no forced completion screen. Never reveal a card that is not in the dealt hand, and never deal more than the selected number.
+5. **State:** Keep mode, selected count, the shuffled hand, and which card (if any) is focused in client-side memory. Reloading may reset the session in MVP; do not persist children's data.
 
 ## 4. Mobile interaction contract
 - Fit all essential controls and the current card inside the **visual viewport**, including small phone sizes such as **320 × 568 CSS px** and landscape layouts. Account for safe-area insets and dynamic browser chrome using `100dvh` with a fallback.
 - Set `html, body` to full height; prevent document scrolling. Scale or rearrange the card and controls when available height shrinks. Avoid clipped buttons and content.
-- The rotary dial must support **touch, mouse, and keyboard**, with accessible increment/decrement buttons or a range input as a fallback. Do not require precise circular dragging to select a value. Provide immediate visual and spoken value feedback.
+- The number reel must support **touch (vertical drag), mouse (drag and wheel), and keyboard**, with accessible − / + buttons as a fallback. Do not require precise dragging to select a value. Provide immediate visual (rolling digits, turning gears) and spoken value feedback.
 - The language switcher is reachable on landing and in the game view, fits without scrolling, and changes all visible text, accessible labels, live-region announcements, and `<html lang>` immediately without resetting the current session.
 - Use touch targets around **44 × 44 CSS px** or larger, clear focus indicators, readable text, and sufficient contrast. Avoid hover-only behavior.
-- Disable gestures that interfere with interaction only on the dial itself; do not indiscriminately block browser accessibility gestures.
-- The draw animation (≈0.75 s fly + flip) must be implemented with transforms only (no layout shift), must work from `file://`, and is **skipped entirely (instant reveal) under `prefers-reduced-motion`**. It must not block input or the announcement of the card. Keep other transitions short and optional. Do not autoplay sound.
-- No interaction may require scrolling, including setup, drawing, completion, and any confirmation dialog.
+- Disable gestures that interfere with interaction only on the reel itself; do not indiscriminately block browser accessibility gestures.
+- **Animations** (deal from deck, pop-out/put-back, reel roll) use transforms only (no layout shift), work from `file://`, are short (≲ 0.6 s per move, deal total ≲ 1.5 s) and are **skipped entirely (instant state changes) under `prefers-reduced-motion`**. They never block input or delay announcements.
+- No interaction may require scrolling, including setup, the hand (up to 54 cards), the focused card, and any confirmation dialog. Cards in a large hand may be narrower than 44 px, but each card must keep a tappable visible area, and keyboard operation covers every card.
 
 ## 5. Classic mode: cards and visual identity
 - **Deck:** 52 unique standard playing cards (13 ranks: A, 2–10, J, Q, K, in each of clubs, diamonds, hearts, spades) plus **2 distinct Jokers** = **54** total.
-- Every card has a stable unique ID, rank, suit (null for Jokers), and a localized accessible name derived from the active locale. Draws are without replacement; duplicates in a draw are a defect.
+- Every card has a stable unique ID, rank, suit (null for Jokers), and a localized accessible name derived from the active locale. Draws are without replacement; duplicates in a hand are a defect.
 - Card faces should be recognizable at phone scale: large corner rank/suit, strong red/black suit distinction, readable pips or classic face-card artwork, and clearly distinguishable Jokers.
-- **Theme:** whimsical **Victorian Gothic steampunk for kids**, not horror. Use brass gears, clockwork, ornate frames, warm parchment, deep teal/plum, gentle lantern glow, and friendly illustrated motifs. Avoid frightening imagery, visual clutter, and tiny decorative typography.
-- The theme applies consistently to landing, dial, cards, controls, and completion view. Prioritize usability over ornamentation.
+- **Theme:** whimsical **Victorian Gothic steampunk for kids**, not horror. Palette: dark riveted **blue-slate iron** plates, **copper and brass** pipes and fittings, warm parchment cards, **verdigris** teal accents, and a gentle amber glow (the plum/purple scheme is retired). Use brass gears, clockwork, gauges, ornate frames, and friendly illustrated motifs. Avoid frightening imagery, visual clutter, and tiny decorative typography.
+- **Animated backdrop (decorative, `aria-hidden`, behind all content, no pointer events):** a riveted iron plate framed by copper pipes with flanges and corner joints; several **cogs that turn by themselves** at different speeds and directions; and **steam puffs** that rise from pipe vents at the sides. It must be cheap (CSS transform/opacity animations only, no JS loop, no canvas) and never reduce text contrast. Under `prefers-reduced-motion` the cogs stop and the steam is hidden.
+- **Landing details:** the title sits on a riveted copper-edged nameplate flanked by two pressure gauges with gently swinging needles; the number reel is a brass housing with rivets and two meshing gears that turn as the value changes and a nameplate label; **Start** is a copper pressure plate with a slowly turning gear icon.
+- **Card legibility:** corner rank/suit indices keep a clear margin from the card border and inner frame (never touching the edge), including the two-digit rank "10".
+- The theme applies consistently to landing, number reel, cards, controls, hand, and focus area. Prioritize usability over ornamentation.
 - **Portable assets:** everything the app needs is bundled into the build output and referenced by relative paths (or inlined). Card art SHOULD be inlined SVG/data URIs or a single sprite so nothing depends on `fetch`, XHR, or module loading, which browsers block on `file://`.
 - Prefer locally bundled assets (SVG/WebP) and system or bundled fonts. Do not depend on external CDNs or network calls at runtime.
 - Ensure card imagery is original, generated with appropriate rights, or from properly licensed assets. Keep licensing/attribution alongside assets.
@@ -45,7 +48,7 @@ Build **Deck for Kids (D4K)**, a playful, mobile-first card experience for child
 - **Cards stay language-neutral:** card `id`, `rank`, and `suit` are stable, locale-independent codes. Card names and mode names are resolved from the active locale at render time (each mode provides its own localized labels inside its mode folder); never store translated text in a session.
 - **Card vocabulary:** Norwegian: kløver, ruter, hjerter, spar; ess, knekt, dame, konge, joker (two distinct Jokers). Chinese: 梅花, 方块, 红桃, 黑桃; A, J, Q, K (on-card indices stay A/J/Q/K), 大王 and 小王 for the Jokers.
 - **Layout:** Norwegian text is ~30% longer than English; Chinese needs more line height and no letter-spacing. Layouts must adapt (not truncate or scroll) in every locale at 320 × 568. Use bundled or system fonts only (e.g. `system-ui`, `"PingFang SC"`, `"Microsoft YaHei"`, `"Noto Sans SC"` stacks); do not bundle large CJK webfonts or use CDNs.
-- **Accessibility:** set `lang` on `<html>` and update it on switch; announce the language change politely; spoken dial and card announcements use the active locale.
+- **Accessibility:** set `lang` on `<html>` and update it on switch; announce the language change politely; spoken reel and card announcements use the active locale.
 
 ## 6. Extensible, isolated mode architecture
 Each mode must own its deck definition, theme, labels, and future rules. Never share a mutable deck or card pool across modes.
@@ -55,7 +58,7 @@ Suggested structure:
 ```text
 src/
   app/                 # screen routing, shell, shared UI primitives
-  components/          # accessible dial, buttons, card viewport
+  components/          # number reel, hand (fanned cards + focus), deck pile, buttons
   core/                # generic shuffle, draw, validation, state types
   i18n/                # locale catalogs (en, zh-CN, nb), provider, formatting helpers
   modes/
@@ -106,7 +109,7 @@ type GameMode = {
 - Support current mobile Safari and Chrome, including iOS and Android; use no service worker in MVP unless offline caching is explicitly tested.
 
 ## 8. Accessibility and child-friendly design
-- Use semantic buttons and accessible labels for all card controls and the dial. Announce card count and revealed card names through appropriately scoped live regions.
+- Use semantic buttons and accessible labels for all card controls and the number reel. Each hand card is a toggle button (`aria-pressed`) with its localized name; announce "picked out" / "back in your hand" with the card name through a scoped live region.
 - Provide a non-gesture way to change card count. Never rely on color alone to distinguish suits or states.
 - Use simple, encouraging language. Avoid advertisements, tracking, registration, chat, external links in the play flow, or collection of personal information.
 - Keep essential text and controls readable at 200% text zoom where feasible; resolve the tension with the no-scroll requirement through adaptive layouts, not hidden controls.
@@ -116,22 +119,22 @@ type GameMode = {
 - [ ] **Portable:** opening `dist/index.html` directly via `file://` (double-click) in Chrome, Edge, Firefox, and Safari works fully offline — all screens, all 3 languages, all 54 cards — with no console errors and no network requests.
 - [ ] Classic is selectable; future modes cannot accidentally start without a deck.
 - [ ] Classic contains exactly 54 unique cards: 52 standard cards and 2 Jokers.
-- [ ] Dial selects every integer from 1 to 54; the selected number is visible and keyboard/touch accessible.
+- [ ] The number reel selects every integer from 1 to 54 (digits roll mechanically, odometer-style); the selected number is visible and keyboard/touch/wheel accessible.
 - [ ] Starting a session draws exactly N distinct cards from Classic, never more than 54.
-- [ ] Each press of Draw reveals exactly one new card with a deck-to-screen fly/flip animation (instant with reduced motion); the deck count decreases by one; no more than N cards can be drawn; there is no Previous/Next; completion, Play again and restart behave predictably.
+- [ ] Start deals exactly N distinct cards from the deck into a fanned hand (animated; instant with reduced motion). Touching a card pops it out and focuses it; touching it again returns it; touching another card switches the focus; at most one card is focused; every card in a hand of 1–54 is reachable by touch and keyboard without scrolling.
 - [ ] Theme switches through mode configuration, not scattered Classic-specific conditionals.
 - [ ] At 320 × 568, 375 × 667, and representative mobile landscape viewports, all interactions fit without page scrolling or clipped controls.
 - [ ] All three languages (en, zh-CN, nb) are selectable, translate every visible string and accessible label, and fit at 320 × 568 without scrolling or clipping; switching language mid-session keeps the current card and index.
 - [ ] Locale catalogs have identical keys (enforced by type check and a unit test); card labels exist for all 54 cards in every locale.
 - [ ] Touch, keyboard, screen-reader labels, contrast, and reduced-motion behavior are verified.
-- [ ] Unit tests cover i18n key parity, locale detection, card label coverage, deck composition, uniqueness, shuffle permutation, draw bounds, session reset, and mode isolation.
+- [ ] Unit tests cover i18n key parity, locale detection, card label coverage, deck composition, uniqueness, shuffle permutation, draw bounds, focus toggling, hand layout bounds, session reset, and mode isolation.
 - [ ] A smoke test verifies the production build under the GitHub Pages subpath **and** from `file://`.
 
 ## 10. Suggested delivery sequence
 1. Scaffold Vite/React/TypeScript, GitHub Pages workflow, responsive single-screen shell, and the i18n provider with en/zh-CN/nb catalogs.
 2. Implement mode registry and isolated Classic deck with unit tests.
-3. Build the accessible rotary-inspired card-count selector and setup screen.
-4. Build deck pile, draw animation, card viewer, restart, and finish states.
+3. Build the accessible steampunk number-reel card-count selector and setup screen.
+4. Build the deck pile, deal animation, fanned hand with pop-out focus, and restart.
 5. Apply the child-friendly Victorian Gothic steampunk art direction.
 6. Test small screens, accessibility, shuffle integrity, and production deployment.
 

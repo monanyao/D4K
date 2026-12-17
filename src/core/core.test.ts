@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { secureRandomInt, shuffle } from './shuffle';
-import { createSession, currentCard, drawCard, isFinished, remaining } from './session';
+import { createSession, toggleFocus } from './session';
+import { computeLayout } from './handLayout';
 import { getMode } from '../modes/registry';
 import { createClassicDeck } from '../modes/classic/deck';
 import type { GameMode } from './types';
@@ -46,7 +47,6 @@ describe('session', () => {
       const s = createSession(getMode, 'classic', n);
       expect(s.cards).toHaveLength(n);
       expect(new Set(s.cards.map((c) => c.id)).size).toBe(n);
-      expect(s.drawn).toBe(0);
     }
   });
   it('rejects bad counts and unknown modes', () => {
@@ -57,23 +57,15 @@ describe('session', () => {
     const bad: GameMode = { ...getMode('classic')!, id: 'bad', createDeck: () => [{ id: 'x', rank: 'A', suit: 'S' }, { id: 'x', rank: 'A', suit: 'S' }] };
     expect(() => createSession((i) => (i === 'bad' ? bad : undefined), 'bad', 1)).toThrow(/duplicate/);
   });
-  it('draws one card at a time, tracks remaining, and never reveals more than N', () => {
-    let s = createSession(getMode, 'classic', 3);
-    expect(currentCard(s)).toBeNull();
-    expect(remaining(s)).toBe(3);
-    const seen: string[] = [];
-    for (let i = 0; i < 3; i++) {
-      s = drawCard(s);
-      seen.push(currentCard(s)!.id);
-      expect(remaining(s)).toBe(2 - i);
-    }
-    expect(isFinished(s)).toBe(true);
-    expect(new Set(seen).size).toBe(3);
-    expect(drawCard(s)).toBe(s);
-    expect(s.drawn).toBe(3);
+  it('toggleFocus: tap focuses, tap again puts back, tap another switches', () => {
+    expect(toggleFocus(null, 2)).toBe(2);
+    expect(toggleFocus(2, 2)).toBeNull();
+    expect(toggleFocus(2, 4)).toBe(4);
   });
-  it('a new session resets the index', () => {
-    expect(createSession(getMode, 'classic', 5).drawn).toBe(0);
+  it('every session deals a fresh shuffle', () => {
+    const a = createSession(getMode, 'classic', 54).cards.map((c) => c.id).join();
+    const b = createSession(getMode, 'classic', 54).cards.map((c) => c.id).join();
+    expect(a).not.toBe(b);
   });
 });
 
@@ -85,5 +77,28 @@ describe('mode isolation', () => {
     a.pop();
     expect(b).toHaveLength(54);
     expect(a).not.toBe(b);
+  });
+});
+
+describe('hand layout', () => {
+  const sizes: Array<[number, number]> = [[320, 230], [375, 330], [390, 450], [480, 300], [700, 300]];
+  it('keeps every card inside the table for every N and size', () => {
+    for (const [W, H] of sizes) {
+      for (let n = 1; n <= 54; n++) {
+        const L = computeLayout(W, H, n);
+        expect(L.places).toHaveLength(n);
+        for (const p of L.places) {
+          const th = (Math.abs(p.angle) * Math.PI) / 180;
+          const bw = L.cardW * Math.cos(th) + L.cardH * Math.sin(th);
+          const bh = L.cardH * Math.cos(th) + L.cardW * Math.sin(th);
+          expect(p.cx - bw / 2).toBeGreaterThanOrEqual(-1);
+          expect(p.cx + bw / 2).toBeLessThanOrEqual(W + 1);
+          expect(p.cy - bh / 2).toBeGreaterThanOrEqual(-1);
+          expect(p.cy + bh / 2).toBeLessThanOrEqual(H + 1);
+        }
+        expect(L.focus.cx + L.focus.w / 2).toBeLessThanOrEqual(W + 1);
+        expect(L.focus.cy + L.focus.h / 2).toBeLessThanOrEqual(H + 1);
+      }
+    }
   });
 });
