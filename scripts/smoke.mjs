@@ -9,7 +9,11 @@ const indexPath = fileURLToPath(new URL('../dist/index.html', import.meta.url));
 const VIEWPORTS = [[320, 568], [375, 667], [390, 844], [568, 320], [667, 375], [844, 390]];
 const LOCALES = [['en-US', 'en', 'Start'], ['zh-CN', 'zh-CN', '开始'], ['nb-NO', 'nb', 'Start']];
 const failures = [];
-const fail = (m) => { failures.push(m); console.error('  FAIL', m); };
+const fail = (m) => {
+  failures.push(m);
+  console.error('  FAIL', m);
+  if (process.env.GITHUB_ACTIONS && failures.length <= 10) console.error(`::error title=Smoke test::${m}`); // shows up as a CI annotation
+};
 
 async function launch() {
   if (process.env.CHROMIUM_PATH) return chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -44,6 +48,18 @@ async function setReels(page, playersKey, cardsKey) {
   await page.keyboard.press(playersKey);
   await page.locator('[role=slider]').nth(1).focus();
   await page.keyboard.press(cardsKey);
+}
+
+/** Waits until only `n` players have not drawn yet (the draw flight has landed). Slow machines need more than a fixed sleep. */
+async function waitTodo(page, n) {
+  await page.waitForFunction((k) => document.querySelectorAll('.player.todo').length === k, n, { timeout: 30000 });
+}
+
+/** Waits for the hands to be dealt and, with 2+ players, for the winning cards to pop out by themselves. */
+async function settleHands(page, players) {
+  await page.waitForSelector('.hcard', { timeout: 15000 });
+  if (players >= 2) await page.waitForSelector('.hcard[aria-pressed=true]', { timeout: 15000 });
+  await page.waitForTimeout(900); // transitions finish
 }
 
 async function layoutProblems(page, tag) {
@@ -91,16 +107,16 @@ async function run(browser, url, label, { network }) {
       await page.locator('.player').nth(0).click();
       await page.waitForTimeout(250);
       await layoutProblems(page, `${tag} mid-flight`);
-      await page.waitForTimeout(1700);
+      await waitTodo(page, 1);
       if ((await left()) !== '49') fail(`${tag}: deck should show 49 after one draw, got ${await left()}`);
       await page.locator('.player').nth(0).click(); // not everyone drew yet -> no hand
       await page.waitForTimeout(200);
       if ((await page.locator('.hcard').count()) !== 0) fail(`${tag}: hand shown before everyone drew`);
       await page.locator('.player').nth(1).click();
-      await page.waitForTimeout(1900);
+      await waitTodo(page, 0);
       if ((await left()) !== '44') fail(`${tag}: deck should show 44, got ${await left()}`);
       await page.waitForSelector('.hcard'); // all drawn -> every player's hand appears next to their icon
-      await page.waitForTimeout(2400); // dealt, then the winning cards pop out
+      await settleHands(page, 2); // dealt, then the winning cards pop out
       if ((await page.locator('.hcard').count()) !== 10) fail(`${tag}: expected 2 hands of 5`);
       const all = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
       if (new Set(all).size !== 10) fail(`${tag}: players must hold different cards`);
@@ -159,12 +175,12 @@ async function run(browser, url, label, { network }) {
   if ((await page.locator('[role=slider]').nth(0).getAttribute('aria-valuenow')) !== '2') fail(`${label}: Home on players should stop at 2`);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.locator('.player').nth(0).click();
-  await page.waitForTimeout(2600);
+  await waitTodo(page, 1);
   await page.locator('.player').nth(1).click();
-  await page.waitForTimeout(2600);
+  await waitTodo(page, 0);
   if ((await page.locator('.deck-left').textContent()) !== 'Deck is empty') fail(`${label}: deck should be empty after drawing 54`);
   await page.waitForSelector('.hcard'); // everyone drew -> hand is presented automatically
-  await page.waitForTimeout(2200);
+  await settleHands(page, 2);
   const labels = await page.locator('.hcard').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   if (new Set(labels).size !== 54) fail(`${label}: expected 54 unique cards, got ${new Set(labels).size}`);
   await layoutProblems(page, `${label} 54 cards`);
@@ -187,11 +203,11 @@ async function run(browser, url, label, { network }) {
     await setReels(p2, 'Home', 'End');
     await p2.getByRole('button', { name: 'Start', exact: true }).click();
     await p2.locator('.player').nth(0).click();
-    await p2.waitForTimeout(2500);
+    await waitTodo(p2, 1);
     await p2.locator('.player').nth(1).click();
-    await p2.waitForTimeout(2500);
+    await waitTodo(p2, 0);
     await p2.waitForSelector('.hcard');
-    await p2.waitForTimeout(2200);
+    await settleHands(p2, 2);
     await layoutProblems(p2, `${label} 54 cards ${w}x${h}`);
     await c2.close();
   }
@@ -204,10 +220,10 @@ async function run(browser, url, label, { network }) {
     await p3.getByRole('button', { name: 'Start', exact: true }).click();
     for (let i = 0; i < 4; i++) {
       await p3.locator('.player').nth(i).click();
-      await p3.waitForTimeout(2100);
+      await waitTodo(p3, 3 - i);
     }
     await p3.waitForSelector('.hcard');
-    await p3.waitForTimeout(2200);
+    await settleHands(p3, 4);
     if ((await p3.locator('.hcard').count()) !== 52) fail(`${label} 4x13 ${w}x${h}: expected 52 cards on screen`);
     await layoutProblems(p3, `${label} 4 players x13 ${w}x${h}`);
     await c3.close();
@@ -227,10 +243,10 @@ async function run(browser, url, label, { network }) {
       await p4.locator('.btn.start').click();
       for (let i = 0; i < 4; i++) {
         await p4.locator('.player').nth(i).click();
-        await p4.waitForTimeout(2100);
+        await waitTodo(p4, 3 - i);
       }
       await p4.waitForSelector('.hcard');
-      await p4.waitForTimeout(2400);
+      await settleHands(p4, 4);
       if ((await p4.locator('.hcard').count()) !== 100) fail(`${label} pokemon ${loc} ${w}x${h}: expected 100 cards on screen`);
       if ((await p4.locator('.pk-level').count()) !== 100) fail(`${label} pokemon ${loc} ${w}x${h}: every card shows its level`);
       await layoutProblems(p4, `${label} pokemon 4 players x25 ${loc} ${w}x${h}`);
