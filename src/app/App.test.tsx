@@ -72,9 +72,9 @@ describe('App flow', () => {
     await user.click(screen.getByRole('button', { name: 'Start' }));
     await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
     expect(screen.getByText('49 left')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Player 1: 5 cards' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Player 1: 5 cards/ })).toBeInTheDocument();
     // not everyone has drawn yet: no hands are shown
-    await user.click(screen.getByRole('button', { name: 'Player 1: 5 cards' }));
+    await user.click(screen.getByRole('button', { name: /^Player 1: 5 cards/ }));
     expect(screen.queryByRole('group', { name: /Cards$/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
     expect(screen.getByText('44 left')).toBeInTheDocument();
@@ -88,8 +88,8 @@ describe('App flow', () => {
     expect(names2).toHaveLength(5);
     expect(names2.some((n) => names1.includes(n))).toBe(false); // different players never share a card
     // each hand sits in the same seat as its player icon
-    expect(h1.closest('.seat')).toContainElement(screen.getByRole('button', { name: 'Player 1: 5 cards' }));
-    expect(h2.closest('.seat')).toContainElement(screen.getByRole('button', { name: 'Player 2: 5 cards' }));
+    expect(h1.closest('.seat')).toContainElement(screen.getByRole('button', { name: /^Player 1: 5 cards/ }));
+    expect(h2.closest('.seat')).toContainElement(screen.getByRole('button', { name: /^Player 2: 5 cards/ }));
     expect(screen.getByText('Tap a card to pick it out')).toBeInTheDocument();
   });
 
@@ -184,5 +184,43 @@ describe('App flow', () => {
     expect(screen.getByRole('button', { name: '玩家 1: 5 张牌' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '玩家 2: 抽牌' })).toBeInTheDocument();
     expect(screen.getByText('剩 49 张')).toBeInTheDocument();
+  });
+
+  it('rule switch picks a rule; a verdict appears once all drew; next round draws from the rest of the deck', async () => {
+    const user = userEvent.setup();
+    setup();
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((r) => r.textContent)).toEqual(['Poker', 'Biggest card', 'Biggest hand']);
+    expect(screen.getByRole('radio', { name: 'Biggest card' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Biggest hand' }));
+    expect(screen.getByRole('radio', { name: 'Biggest hand' })).toBeChecked();
+    expect(screen.getByText('The highest total score wins')).toBeInTheDocument();
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('radio', { name: 'Biggest card' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Biggest hand' }));
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    expect(document.querySelector('.verdict')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    await user.click(screen.getByRole('button', { name: 'Player 2: Draw' }));
+    expect(document.querySelector('.verdict')?.textContent).toMatch(/wins!|It's a match/);
+    expect(screen.getByText(/pts · 2: .* pts/)).toBeInTheDocument();
+    expect(screen.getByText('44 left')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next round' }));
+    expect(screen.getByText('44 left')).toBeInTheDocument();
+    expect(document.querySelector('.verdict')).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /Card|of/ }).filter((b) => b.classList.contains('hcard'))).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
+    expect(screen.getByText('39 left')).toBeInTheDocument();
+  });
+
+  it('single player gets a result but no winner; rounds stop when the deck is too small', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole('button', { name: 'Fewer players' }));
+    await user.click(screen.getByRole('radio', { name: 'Poker' }));
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: /^Player 1: Draw/ }));
+    expect(document.querySelector('.verdict')?.textContent).toMatch(/^Your result: /);
+    expect(screen.getByRole('button', { name: 'Next round' })).toBeInTheDocument();
   });
 });

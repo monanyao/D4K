@@ -35,3 +35,13 @@ export function classicCardLabel(card: Card, locale: Locale): string {
   if (card.suit === null) return n.jokers[card.id] ?? card.id;
   return n.pattern(n.ranks[card.rank] ?? card.rank, n.suits[card.suit]);
 }
+
+const poker: Record<Locale, Record<string, string>> = {
+  en: { high: 'High card', pair: 'Pair', twoPair: 'Two pair', trips: 'Three of a kind', straight: 'Straight', flush: 'Flush', fullHouse: 'Full house', quads: 'Four of a kind', straightFlush: 'Straight flush' },
+  'zh-CN': { high: '高牌', pair: '一对', twoPair: '两对', trips: '三条', straight: '顺子', flush: '同花', fullHouse: '葫芦', quads: '四条', straightFlush: '同花顺' },
+  nb: { high: 'Høyt kort', pair: 'Ett par', twoPair: 'To par', trips: 'Tre like', straight: 'Straight', flush: 'Flush', fullHouse: 'Hus', quads: 'Fire like', straightFlush: 'Straight flush' },
+};
+export const pokerName = (category: string, locale: Locale): string => poker[locale][category] ?? category;
+
+const pts: Record<Locale, (n: string) => string> = { en: (n) => `${n} pts`, 'zh-CN': (n) => `${n}分`, nb: (n) => `${n} poeng` };
+export const pointsText = (n: number, locale: Locale): string => pts[locale](new Intl.NumberFormat(locale).format(n));

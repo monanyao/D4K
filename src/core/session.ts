@@ -1,5 +1,5 @@
 import { shuffle } from './shuffle';
-import type { GameMode, Session } from './types';
+import type { Card, GameMode, Session } from './types';
 
 export type ModeLookup = (id: string) => GameMode | undefined;
 
@@ -32,8 +32,23 @@ export function createSession(
   if (ids.size !== deck.length) throw new Error(`Mode ${modeId} has duplicate card ids`);
   validateSetup(mode, players, perPlayer, deck.length);
   const cards = shuffle(deck, randInt);
-  const hands = Array.from({ length: players }, (_, p) => cards.slice(p * perPlayer, (p + 1) * perPlayer));
-  return { modeId, players, perPlayer, deckSize: deck.length, hands };
+  return { modeId, players, perPlayer, deckSize: deck.length, order: cards, round: 0, hands: dealRound(cards, players, perPlayer, 0) };
+}
+
+const dealRound = (cards: Card[], players: number, perPlayer: number, round: number): Card[][] =>
+  Array.from({ length: players }, (_, p) => {
+    const start = (round * players + p) * perPlayer;
+    return cards.slice(start, start + perPlayer);
+  });
+
+/** Cards still in the deck before the current round's hands are drawn. */
+export const cardsLeftAtRoundStart = (s: Session): number => s.deckSize - s.round * s.players * s.perPlayer;
+
+/** The next round deals new hands from what is left of the same deck; null when too few cards remain. */
+export function nextRound(s: Session): Session | null {
+  if (cardsLeftAtRoundStart(s) - s.players * s.perPlayer < s.players * s.perPlayer) return null;
+  const round = s.round + 1;
+  return { ...s, round, hands: dealRound(s.order, s.players, s.perPlayer, round) };
 }
 
 /** Tapping the focused card puts it back (null); tapping any other card focuses it instead. */

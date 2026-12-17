@@ -24,7 +24,7 @@ Make **Classic mode** delightful and complete — the signature moments are the 
 - **Mode isolation:** each mode owns its deck, theme, labels, assets, and rules in `src/modes/<id>/`. `core/` knows nothing about suits/ranks/art. Never share a mutable deck or build a global combined deck. Register only implemented modes.
 
 ## Never do
-- Implement scoring, turns, timers, win conditions, or rules for future modes — they are undefined.
+- Implement turns, timers, or rules for future modes — they are undefined. Winner rules exist only for Classic (Poker / Biggest card / Biggest hand, see specs §13a); do not extend or alter them without the user.
 - Add dependencies on CDNs, remote fonts, or external APIs; bundle large CJK webfonts.
 - Persist anything (cookies, localStorage, IndexedDB) without the user explicitly deciding it.
 - Use unlicensed or scraped art. Use original or properly licensed assets and record provenance in `src/modes/classic/assets/LICENSES.md`.

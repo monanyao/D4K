@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { secureRandomInt, shuffle } from './shuffle';
-import { createSession, maxPerPlayer, toggleFocus } from './session';
+import { cardsLeftAtRoundStart, createSession, maxPerPlayer, nextRound, toggleFocus } from './session';
 import { computeLayout } from './handLayout';
 import { getMode } from '../modes/registry';
 import { createClassicDeck } from '../modes/classic/deck';
@@ -123,5 +123,21 @@ describe('hand layout', () => {
         }
       }
     }
+  });
+});
+
+describe('rounds', () => {
+  it('next round deals the following disjoint slices of the same deck until too few cards remain', () => {
+    let s = createSession(getMode, 'classic', 4, 13);
+    const seen = new Set(s.hands.flat().map((c) => c.id));
+    expect(seen.size).toBe(52);
+    expect(nextRound(s)).toBeNull(); // only 2 cards left
+    s = createSession(getMode, 'classic', 2, 5);
+    const first = new Set(s.hands.flat().map((c) => c.id));
+    const n = nextRound(s)!;
+    expect(n.round).toBe(1);
+    expect(n.hands.flat().every((c) => !first.has(c.id))).toBe(true);
+    expect(new Set([...first, ...n.hands.flat().map((c) => c.id)]).size).toBe(20);
+    expect(cardsLeftAtRoundStart(n)).toBe(44);
   });
 });

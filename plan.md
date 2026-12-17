@@ -115,3 +115,7 @@ Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the 
 
 ## Open decisions (from intend §11 / specs §14)
 Card reveal style (flip vs. instant); face-card and Joker artwork sourcing; persisting the language choice; session persistence (offline is covered by the portable build); additional languages (`zh-TW`, `nn`); future modes. Default for each: keep the MVP behavior in the specs until decided.
+
+## Rules and rounds (added)
+- [x] Steampunk 3-position rule switch on the landing page (Poker / Biggest card / Biggest hand), i18n ×3.
+- [x] `modes/classic/rules.ts` evaluators + tests; result banner, winner ★ glow; Next round from the remaining deck (`nextRound`); 40 tests.

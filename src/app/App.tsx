@@ -9,7 +9,8 @@ import { Hand } from '../components/Hand';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { NumberReel } from '../components/NumberReel';
 import { PlayerBadge } from '../components/PlayerBadge';
-import { createSession, maxPerPlayer, toggleFocus } from '../core/session';
+import { cardsLeftAtRoundStart, createSession, maxPerPlayer, nextRound, toggleFocus } from '../core/session';
+import { RuleSwitch } from '../components/RuleSwitch';
 import type { Session } from '../core/types';
 import { useI18n } from '../i18n';
 import { DEFAULT_MODE_ID, getMode, listModes } from '../modes/registry';
@@ -27,6 +28,7 @@ const canAnimate = () =>
 export function App() {
   const { t, tn, fmt, locale, announcement } = useI18n();
   const [modeId, setModeId] = useState(DEFAULT_MODE_ID);
+  const [ruleId, setRuleId] = useState(() => getMode(DEFAULT_MODE_ID)!.defaultRule);
   const [players, setPlayers] = useState(DEFAULT_PLAYERS);
   const [count, setCount] = useState(DEFAULT_COUNT);
   const [session, setSession] = useState<Session | null>(null);
@@ -71,6 +73,7 @@ export function App() {
     setSession(null);
     setModeId(id);
     const m = getMode(id)!;
+    setRuleId(m.defaultRule);
     setPlayers((p) => Math.min(Math.max(p, m.minPlayers), m.maxPlayers));
   };
   const changePlayers = (p: number) => {
@@ -78,6 +81,16 @@ export function App() {
     setCount((c) => Math.min(c, maxPerPlayer(mode, p, deckSize)));
   };
 
+  const listFmt = useMemo(() => new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }), [locale]);
+  const headline = useCallback(
+    (hands: Session['hands']): string => {
+      const r = mode.evaluate(ruleId, hands, locale);
+      if (hands.length === 1) return t('result.single', { detail: r.details[0] });
+      const names = r.winners.map((p) => t('player.name', { n: fmt(p + 1) }));
+      return r.winners.length === 1 ? t('result.wins', { player: names[0] }) : t('result.match', { players: listFmt.format(names) });
+    },
+    [mode, ruleId, locale, t, fmt, listFmt],
+  );
   const commitDraw = useCallback(
     (p: number) => {
       const next = drawn.map((x, i) => x || i === p);
@@ -87,13 +100,25 @@ export function App() {
       const name = t('player.name', { n: fmt(p + 1) });
       const cards = tn('dial', session?.perPlayer ?? 0);
       let msg = t('play.drew', { player: name, cards });
-      if (next.every(Boolean)) msg += ` ${t('play.allDrawn')}`; // hands appear next to every player icon
+      if (next.every(Boolean)) msg += ` ${headline(session!.hands)} ${t('play.allDrawn')}`; // hands appear next to every player icon
       setAnnounce(msg);
     },
-    [t, tn, fmt, session, drawn],
+    [t, tn, fmt, session, drawn, headline],
   );
 
   const allDrawn = drawn.length > 0 && drawn.every(Boolean);
+  const result = allDrawn && session ? mode.evaluate(ruleId, session.hands, locale) : null;
+  const canNext = session !== null && allDrawn && nextRound(session) !== null;
+  const goNext = () => {
+    const s = session && nextRound(session);
+    if (!s) return;
+    setSession(s);
+    setDrawn(Array(s.players).fill(false));
+    setLanded(0);
+    setFlight(null);
+    setFocus([]);
+    setAnnounce(t('round.started', { n: fmt(s.round + 1) }));
+  };
 
   const onPlayer = (p: number) => {
     if (!session || flight) return;
@@ -162,6 +187,7 @@ export function App() {
             valueText={(n) => tn('dial', n)}
           />
         </div>
+        <RuleSwitch rules={mode.rules} value={ruleId} onChange={setRuleId} />
         <button type="button" className="btn primary big start" onClick={start}>
           <svg className="start-gear" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
             <g fill="currentColor" style={{ ['--gear-hole' as string]: 'transparent' }}><Gear cx={50} cy={50} r={46} teeth={10} hole={0.35} /></g>
@@ -172,7 +198,7 @@ export function App() {
     );
   } else {
     const dealtCount = drawn.filter(Boolean).length * session.perPlayer;
-    const remaining = Math.max(0, session.deckSize - dealtCount - landed);
+    const remaining = Math.max(0, cardsLeftAtRoundStart(session) - dealtCount - landed);
     body = (
       <main className="screen play">
         <div className="toprow">
@@ -184,8 +210,20 @@ export function App() {
         </div>
         <div className="deckrow">
           <DeckPile ref={deckRef} remaining={remaining} />
+          {result && (
+            <div className="result">
+              <p className="verdict">{headline(session.hands)}</p>
+              {session.players > 1 && (
+                <p className="details">{result.details.map((d, p) => t('result.line', { n: fmt(p + 1), detail: d })).join(' · ')}</p>
+              )}
+            </div>
+          )}
         </div>
-        <p className="hint-line">{allDrawn ? t('hand.hint') : t('play.hintDraw')}</p>
+        <div className="hint-row">
+          <p className="hint-line">{allDrawn ? t('hand.hint') : t('play.hintDraw')}</p>
+          {canNext && <button type="button" className="btn primary next" onClick={goNext}>{t('round.next')}</button>}
+          {allDrawn && !canNext && <p className="hint-line">{t('round.noMore')}</p>}
+        </div>
         <div className="arena">
           {(['left', 'right'] as const).map((side) => {
             const seats = session.hands.map((_, p) => p).filter((p) => (p % 2 === 0) === (side === 'left'));
@@ -200,6 +238,7 @@ export function App() {
                       }}
                       index={p}
                       side={p % 2 === 0 ? 'left' : 'right'}
+                      winner={result?.winners.includes(p) ?? false}
                       drawn={drawn[p] ? session.perPlayer : null}
                       busy={flight !== null}
                       onClick={() => onPlayer(p)}

@@ -7,21 +7,23 @@ const HATS = ['#b87333', '#2b7a73', '#8a3b6e', '#4d6a8c'];
 export const PlayerBadge = forwardRef<HTMLButtonElement, {
   index: number;
   side: 'left' | 'right';
+  winner?: boolean;
   drawn: number | null; // null = hasn't drawn yet, otherwise number of cards held
   busy: boolean;
   onClick: () => void;
-}>(function PlayerBadge({ index, side, drawn, busy, onClick }, ref) {
+}>(function PlayerBadge({ index, side, winner = false, drawn, busy, onClick }, ref) {
   const { t, tn, fmt } = useI18n();
   const name = t('player.name', { n: fmt(index + 1) });
   const status = drawn === null ? t('player.draw') : tn('dial', drawn);
+  const win = winner ? `, ${t('player.winner')}` : '';
   const hat = HATS[index % HATS.length];
   return (
     <button
       ref={ref}
       type="button"
-      className={`player ${side}${drawn === null ? ' todo' : ''}`}
-      aria-label={`${name}: ${status}`}
-      title={`${name}: ${status}`}
+      className={`player ${side}${drawn === null ? ' todo' : ''}${winner ? ' winner' : ''}`}
+      aria-label={`${name}: ${status}${win}`}
+      title={`${name}: ${status}${win}`}
       disabled={busy}
       onClick={onClick}
     >
@@ -39,7 +41,7 @@ export const PlayerBadge = forwardRef<HTMLButtonElement, {
       </svg>
       <span className="player-text">
         <span className="player-name">{name}</span>
-        <span className="player-status">{drawn === null ? status : `✓ ${fmt(drawn)}`}</span>
+        <span className="player-status">{drawn === null ? status : `${winner ? '★' : '✓'} ${fmt(drawn)}`}</span>
       </span>
     </button>
   );

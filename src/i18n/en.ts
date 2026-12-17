@@ -33,6 +33,21 @@ export const en = {
   'hand.putBack': '{label} back in your hand',
   'deck.left': '{n} left',
   'deck.empty': 'Deck is empty',
+  'rule.label': 'Rules',
+  'rule.poker': 'Poker',
+  'rule.card': 'Biggest card',
+  'rule.hand': 'Biggest hand',
+  'rule.poker.desc': 'The best poker hand wins',
+  'rule.card.desc': 'The highest card wins',
+  'rule.hand.desc': 'The highest total score wins',
+  'result.wins': '{player} wins!',
+  'result.match': "It's a match: {players}!",
+  'result.single': 'Your result: {detail}',
+  'result.line': '{n}: {detail}',
+  'player.winner': 'Winner',
+  'round.next': 'Next round',
+  'round.noMore': 'Not enough cards for another round',
+  'round.started': 'Round {n}. Tap a player to draw cards',
 } as const;
 
 export type Catalog = Record<keyof typeof en, string>;

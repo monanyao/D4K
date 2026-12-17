@@ -3,6 +3,11 @@ export type Locale = 'en' | 'zh-CN' | 'nb';
 /** Language-neutral card. No translated text is ever stored on a card. */
 export type Card = { id: string; rank: string; suit: string | null; asset?: string };
 
+/** Who won a round. `winners` has several players when it is a match. `details[p]` is a short localized summary of hand p. */
+export type RoundResult = { winners: number[]; details: string[] };
+
+export type RuleDef = { id: string; nameKey: string; descKey: string };
+
 export type GameMode = {
   id: string;
   nameKey: string;
@@ -14,6 +19,10 @@ export type GameMode = {
   maxDraw: number;
   minPlayers: number;
   maxPlayers: number;
+  /** Ways to decide a winner; the player picks one on the landing page. */
+  rules: readonly RuleDef[];
+  defaultRule: string;
+  evaluate(ruleId: string, hands: Card[][], locale: Locale): RoundResult;
 };
 
 export type Session = {
@@ -23,6 +32,10 @@ export type Session = {
   perPlayer: number;
   /** Size of the full deck the cards come from (e.g. 54). */
   deckSize: number;
-  /** hands[p] = the cards player p receives when they draw (already shuffled/dealt from one deck). */
+  /** The whole deck in shuffled order; every round deals the next slice. */
+  order: Card[];
+  /** 0-based round. */
+  round: number;
+  /** hands[p] = the cards player p receives when they draw this round (disjoint slices of `order`). */
   hands: Card[][];
 };

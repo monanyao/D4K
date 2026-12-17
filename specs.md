@@ -7,7 +7,7 @@ Status: MVP (Classic mode only). Distribution: GitHub Pages **and** portable `fi
 D4K is a static, mobile-first card-drawing web app hosted on GitHub Pages. The group picks the number of players (1–4) and the cards each player draws (1…⌊54 ÷ players⌋) with two steampunk mechanical number reels. In the game view each player taps their icon to draw: an animation takes cards from the 54-card deck to that player and the deck count drops. Once everyone has drawn, tapping a player icon shows that player's fanned hand; touching a card pops it out and focuses it. No backend, account, tracking, or persistence.
 
 ### Non-goals (MVP)
-Scoring, turns, timers, win conditions, additional modes, service worker/offline, persisted sessions, user accounts, analytics.
+Turns, timers, additional modes, service worker/offline, persisted sessions, user accounts, analytics.
 
 ## 2. Stack and build
 | Item | Decision |
@@ -271,5 +271,14 @@ All items from [intend.md §9](intend.md), including the portable `file://` crit
 5. Steampunk art: card faces/backs, palette tokens, animated backdrop (pipes, turning cogs, steam), card-index margins.
 6. Responsive, a11y, i18n layout verification; production smoke test; deploy.
 
+## 13a. Rules and rounds (Classic)
+- **Selector:** on the landing page, a steampunk three-position switch (`RuleSwitch`, `role=radiogroup`, arrows move, brass knob slides on a rail) with a one-line description under it (hidden in short landscape). Default: Biggest card. The choice lives in UI state (not persisted) and is kept on Restart/Home.
+- **Poker:** best poker hand from the player's cards (best five when more; fewer than five cards still rank pairs/trips/quads/high card). Categories: straight flush > four > full house > flush > straight (A-2-3-4-5 allowed) > three > two pair > pair > high card; kickers break ties. **Jokers are not used in Poker (not wild)** — an assumption, see Open items. Equal hands are a match.
+- **Biggest card:** value 2–10, J 11, Q 12, K 13, A 14, plain (black) Joker 15, coloured (red) Joker 16. The player holding the single highest card wins; equal top values (e.g. two Aces) are a **match** (no kicker).
+- **Biggest hand:** sum of those values per hand (A = 14). Highest total wins; equal totals are a match.
+- **Result:** once all have drawn, the deck row shows "Player n wins!" or "It's a match: Player 1 and Player 3!" plus a per-player detail line (hand name / best card / points); winners' icons glow and show ★ (and "Winner" in the accessible name). With 1 player only "Your result: …" is shown. Rule evaluation lives in `modes/classic/rules.ts` (`GameMode.rules`, `evaluate`); `core` only carries `RoundResult {winners, details}`.
+- **Next round:** a "Next round" button appears beside the hint once all have drawn. It deals the next disjoint slices of the same shuffled deck (`nextRound(session)`), clears hands, and every player draws again; the deck count continues from what is left. When fewer than players × cards-each remain, the button is replaced by "Not enough cards for another round" (Restart reshuffles).
+- i18n keys: `rule.*`, `result.*`, `player.winner`, `round.*` (3 locales).
+
 ## 14. Open items (deferred)
-Rules beyond dealing/revealing; how large hands (> ~30 cards) could be made easier to tap (e.g. scrub-to-select); face-card and Joker artwork sourcing; session persistence; future modes; additional languages (e.g. `nn`, `zh-TW`) and whether to remember the language choice (would need to be documented as non-personal storage).
+Jokers as wild cards in Poker (currently not used); Poker hand-name wording in Chinese/Norwegian needs native review; Rules beyond dealing/revealing; how large hands (> ~30 cards) could be made easier to tap (e.g. scrub-to-select); face-card and Joker artwork sourcing; session persistence; future modes; additional languages (e.g. `nn`, `zh-TW`) and whether to remember the language choice (would need to be documented as non-personal storage).
