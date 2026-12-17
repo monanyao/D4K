@@ -1,0 +1,28 @@
+import type { Catalog } from './en';
+
+export const nb: Catalog = {
+  'app.title': 'Kortstokk for barn',
+  'app.tagline': 'Velg et tall og trekk kort!',
+  'lang.label': 'Språk',
+  'lang.changed': 'Språk: {name}',
+  'mode.label': 'Spillmodus',
+  'mode.classic': 'Klassisk',
+  'dial.label': 'Antall kort',
+  'dial.one': '{n} kort',
+  'dial.other': '{n} kort',
+  'dial.inc': 'Flere kort',
+  'dial.dec': 'Færre kort',
+  'dial.hint': 'Drei på skiven eller bruk + og −',
+  'action.start': 'Start',
+  'action.next': 'Neste',
+  'action.prev': 'Forrige',
+  'action.home': 'Hjem',
+  'action.restart': 'Start på nytt',
+  'action.playAgain': 'Spill igjen',
+  'action.cancel': 'Avbryt',
+  'confirm.restart': 'Stokke og trekke på nytt?',
+  'play.card': 'Kort',
+  'play.announce': 'Kort {i} av {n}: {label}',
+  'end.title': 'Bra jobba!',
+  'end.body': 'Du så alle {n} kortene.',
+};

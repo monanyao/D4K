@@ -1,0 +1,28 @@
+import type { Catalog } from './en';
+
+export const zhCN: Catalog = {
+  'app.title': '儿童纸牌',
+  'app.tagline': '选个数字，开始抽牌！',
+  'lang.label': '语言',
+  'lang.changed': '语言：{name}',
+  'mode.label': '游戏模式',
+  'mode.classic': '经典',
+  'dial.label': '牌的数量',
+  'dial.one': '{n} 张牌',
+  'dial.other': '{n} 张牌',
+  'dial.inc': '增加牌数',
+  'dial.dec': '减少牌数',
+  'dial.hint': '转动拨盘，或点击 + 和 −',
+  'action.start': '开始',
+  'action.next': '下一张',
+  'action.prev': '上一张',
+  'action.home': '首页',
+  'action.restart': '重新开始',
+  'action.playAgain': '再玩一次',
+  'action.cancel': '取消',
+  'confirm.restart': '重新洗牌并抽牌？',
+  'play.card': '纸牌',
+  'play.announce': '第 {i} 张，共 {n} 张：{label}',
+  'end.title': '太棒了！',
+  'end.body': '你看完了全部 {n} 张牌。',
+};

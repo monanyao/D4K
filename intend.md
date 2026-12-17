@@ -1,0 +1,146 @@
+# Deck for Kids: Product and Implementation Intent
+
+## 1. Vision
+Build **Deck for Kids (D4K)**, a playful, mobile-first card experience for children and accompanying commuters. It must be a **static web application hosted on GitHub Pages**, with no account, backend, or installation required. A complete play session must work on a single mobile screen without vertical or horizontal scrolling.
+
+## 2. Scope and assumptions
+**MVP:** Classic mode only. The architecture and landing screen must accommodate additional modes later, but do not implement or invent their rules or cards now.
+
+**Portable:** The production build must also run by **double-clicking `index.html` from the file system (`file://`)** — no local web server, no install, works offline. It can be copied to a USB stick, e-mailed as a zip, or opened on a tablet. GitHub Pages hosting and file-based use must both work from the same build.
+
+**Languages:** The UI ships in **English (en)**, **Simplified Chinese (zh-CN)**, and **Norwegian Bokmål (nb)**. English is the default and fallback. Adding a language later must not require touching game logic.
+
+**Gameplay assumption:** Since the rules for using the drawn cards are not yet defined, MVP play means selecting a number of cards, shuffling a standard 54-card deck, and revealing that many unique cards one at a time. Do not implement scoring, turns, timers, or win conditions until specified.
+
+## 3. Experience and flow
+1. **Landing:** Show Deck for Kids branding, a **language switcher** (English / 中文 / Norsk, each labelled in its own language), a mode selector with **Classic** available and future modes visibly disabled or hidden, and a tactile **rotary telephone-style dial** to choose how many cards to take from the deck (integer **1–54**, default **5**). Show the numeric value clearly and a prominent **Start** button.
+2. **Start:** Create a fresh shuffled Classic deck and draw the selected number without replacement. Enter the game view in place, with no full-page navigation.
+3. **Play:** Display one large, legible card at a time, its position (`3 / 10`), and large **Next** / **Previous** controls. A **Home** control returns to setup; a **Restart** control reshuffles and redraws the same number after confirmation or a clear non-destructive choice.
+4. **End:** After the final card, show a friendly completion state with **Play again** and **Home** actions. Never accidentally reveal an additional card.
+5. **State:** Keep mode, selected count, shuffled draw, and current card index in client-side memory. Reloading may reset the session in MVP; do not persist children's data.
+
+## 4. Mobile interaction contract
+- Fit all essential controls and the current card inside the **visual viewport**, including small phone sizes such as **320 × 568 CSS px** and landscape layouts. Account for safe-area insets and dynamic browser chrome using `100dvh` with a fallback.
+- Set `html, body` to full height; prevent document scrolling. Scale or rearrange the card and controls when available height shrinks. Avoid clipped buttons and content.
+- The rotary dial must support **touch, mouse, and keyboard**, with accessible increment/decrement buttons or a range input as a fallback. Do not require precise circular dragging to select a value. Provide immediate visual and spoken value feedback.
+- The language switcher is reachable on landing and in the game view, fits without scrolling, and changes all visible text, accessible labels, live-region announcements, and `<html lang>` immediately without resetting the current session.
+- Use touch targets around **44 × 44 CSS px** or larger, clear focus indicators, readable text, and sufficient contrast. Avoid hover-only behavior.
+- Disable gestures that interfere with interaction only on the dial itself; do not indiscriminately block browser accessibility gestures.
+- Respect `prefers-reduced-motion`; keep transitions short and optional. Do not autoplay sound.
+- No interaction may require scrolling, including setup, card navigation, completion, and any confirmation dialog.
+
+## 5. Classic mode: cards and visual identity
+- **Deck:** 52 unique standard playing cards (13 ranks: A, 2–10, J, Q, K, in each of clubs, diamonds, hearts, spades) plus **2 distinct Jokers** = **54** total.
+- Every card has a stable unique ID, rank, suit (null for Jokers), and a localized accessible name derived from the active locale. Draws are without replacement; duplicates in a draw are a defect.
+- Card faces should be recognizable at phone scale: large corner rank/suit, strong red/black suit distinction, readable pips or classic face-card artwork, and clearly distinguishable Jokers.
+- **Theme:** whimsical **Victorian Gothic steampunk for kids**, not horror. Use brass gears, clockwork, ornate frames, warm parchment, deep teal/plum, gentle lantern glow, and friendly illustrated motifs. Avoid frightening imagery, visual clutter, and tiny decorative typography.
+- The theme applies consistently to landing, dial, cards, controls, and completion view. Prioritize usability over ornamentation.
+- **Portable assets:** everything the app needs is bundled into the build output and referenced by relative paths (or inlined). Card art SHOULD be inlined SVG/data URIs or a single sprite so nothing depends on `fetch`, XHR, or module loading, which browsers block on `file://`.
+- Prefer locally bundled assets (SVG/WebP) and system or bundled fonts. Do not depend on external CDNs or network calls at runtime.
+- Ensure card imagery is original, generated with appropriate rights, or from properly licensed assets. Keep licensing/attribution alongside assets.
+
+## 5a. Internationalization (i18n)
+- **Locales:** `en`, `zh-CN`, `nb`. Initial language comes from `navigator.languages` (`zh*` → `zh-CN`, `nb`/`nn`/`no` → `nb`, otherwise `en`); the user can override it with the switcher. The choice is kept in memory only in MVP (no storage), consistent with section 3.
+- **Translation catalogs:** all UI strings live in per-locale catalogs (`src/i18n/en.ts`, `zh-CN.ts`, `nb.ts`) with identical keys; the TypeScript type of `en` is the source of truth so a missing key is a compile error. No hard-coded user-facing strings in components. Use plural/number-aware formatting (`Intl.PluralRules`, `Intl.NumberFormat`) for counts such as "3 / 10".
+- **Cards stay language-neutral:** card `id`, `rank`, and `suit` are stable, locale-independent codes. Card names and mode names are resolved from the active locale at render time (each mode provides its own localized labels inside its mode folder); never store translated text in a session.
+- **Card vocabulary:** Norwegian: kløver, ruter, hjerter, spar; ess, knekt, dame, konge, joker (two distinct Jokers). Chinese: 梅花, 方块, 红桃, 黑桃; A, J, Q, K (on-card indices stay A/J/Q/K), 大王 and 小王 for the Jokers.
+- **Layout:** Norwegian text is ~30% longer than English; Chinese needs more line height and no letter-spacing. Layouts must adapt (not truncate or scroll) in every locale at 320 × 568. Use bundled or system fonts only (e.g. `system-ui`, `"PingFang SC"`, `"Microsoft YaHei"`, `"Noto Sans SC"` stacks); do not bundle large CJK webfonts or use CDNs.
+- **Accessibility:** set `lang` on `<html>` and update it on switch; announce the language change politely; spoken dial and card announcements use the active locale.
+
+## 6. Extensible, isolated mode architecture
+Each mode must own its deck definition, theme, labels, and future rules. Never share a mutable deck or card pool across modes.
+
+Suggested structure:
+
+```text
+src/
+  app/                 # screen routing, shell, shared UI primitives
+  components/          # accessible dial, buttons, card viewport
+  core/                # generic shuffle, draw, validation, state types
+  i18n/                # locale catalogs (en, zh-CN, nb), provider, formatting helpers
+  modes/
+    registry.ts        # explicit mode registrations
+    classic/
+      index.ts         # ClassicMode definition
+      deck.ts          # exactly 54 Classic cards
+      theme.ts         # Classic theme tokens
+      i18n.ts          # Classic-only localized names (suits, ranks, jokers, mode name)
+      assets/          # Classic-only card art
+  styles/
+public/
+  icons/
+.github/workflows/
+  deploy.yml
+```
+
+Mode contract (illustrative TypeScript):
+
+```ts
+type Card = { id: string; rank: string; suit: string | null; asset?: string }; // no translated text
+type Locale = 'en' | 'zh-CN' | 'nb';
+type GameMode = {
+  id: string;
+  nameKey: string;             // resolved via the locale catalog, not a literal string
+  theme: Record<string, string>;
+  createDeck(): Card[];        // new immutable-compatible deck per session
+  cardLabel(card: Card, locale: Locale): string; // localized accessible name
+  minDraw: number;
+  maxDraw: number;
+};
+```
+
+- Register only implemented modes. The selector derives its options and allowed draw counts from the registry.
+- The session factory accepts a **mode ID**, calls only that mode's `createDeck()`, validates unique IDs and count limits, then performs a **Fisher–Yates shuffle** and takes the requested number of cards.
+- Never use a global combined deck. On mode change, discard the previous session and apply the new theme and draw bounds.
+- Mode-specific assets, rules, and components remain inside their mode folder. Shared core code knows nothing about Classic suits or artwork.
+- Future modes can optionally provide a custom card renderer and rule controller without changing Classic behavior.
+
+## 7. Technical implementation
+- Recommended stack: **Vite + TypeScript + React**, compiled to static HTML/CSS/JS. No server-side runtime or API dependency.
+- Use CSS custom properties for mode theme tokens and responsive layout with flex/grid, `min-height: 0`, `clamp()`, and container/viewport-aware sizing.
+- Use a secure browser random source (`crypto.getRandomValues`) for unbiased Fisher–Yates index selection; avoid modulo bias or use a vetted utility. Gameplay need not be cryptographically secure, but the shuffle should be fair.
+- Set Vite `base: './'` (relative) so the same `dist/` works from `file://`, any GitHub Pages subpath (e.g. `/D4K/`), or a custom domain.
+- **`file://` compatibility:** browsers block ES-module scripts (`type="module"`, `crossorigin`), `fetch()` of local files, and dynamic `import()` on `file://`. The production build must therefore emit a **classic (non-module) single script** (IIFE, no code splitting, no `crossorigin`/`modulepreload` attributes) and CSS that is inlined or loaded via a plain `<link>`; ideally a single self-contained `index.html` (e.g. via `vite-plugin-singlefile`). No runtime `fetch`, no dynamic `import()`, no web workers loaded from files, no service worker.
+- Deploy with **GitHub Actions** to **GitHub Pages** on pushes to `main`; run lint, type checks, and tests before publishing `dist/`.
+- Avoid browser-history routing requirements (no `pushState`/path routing; `file://` has no server to resolve paths); one-screen conditional views work well for the MVP.
+- Support current mobile Safari and Chrome, including iOS and Android; use no service worker in MVP unless offline caching is explicitly tested.
+
+## 8. Accessibility and child-friendly design
+- Use semantic buttons and accessible labels for all card controls and the dial. Announce card count and revealed card names through appropriately scoped live regions.
+- Provide a non-gesture way to change card count. Never rely on color alone to distinguish suits or states.
+- Use simple, encouraging language. Avoid advertisements, tracking, registration, chat, external links in the play flow, or collection of personal information.
+- Keep essential text and controls readable at 200% text zoom where feasible; resolve the tension with the no-scroll requirement through adaptive layouts, not hidden controls.
+
+## 9. Acceptance criteria
+- [ ] App builds as static files and loads from its GitHub Pages project URL, including all card assets.
+- [ ] **Portable:** opening `dist/index.html` directly via `file://` (double-click) in Chrome, Edge, Firefox, and Safari works fully offline — all screens, all 3 languages, all 54 cards — with no console errors and no network requests.
+- [ ] Classic is selectable; future modes cannot accidentally start without a deck.
+- [ ] Classic contains exactly 54 unique cards: 52 standard cards and 2 Jokers.
+- [ ] Dial selects every integer from 1 to 54; the selected number is visible and keyboard/touch accessible.
+- [ ] Starting a session draws exactly N distinct cards from Classic, never more than 54.
+- [ ] Previous/Next stay within bounds; completion and restart behave predictably.
+- [ ] Theme switches through mode configuration, not scattered Classic-specific conditionals.
+- [ ] At 320 × 568, 375 × 667, and representative mobile landscape viewports, all interactions fit without page scrolling or clipped controls.
+- [ ] All three languages (en, zh-CN, nb) are selectable, translate every visible string and accessible label, and fit at 320 × 568 without scrolling or clipping; switching language mid-session keeps the current card and index.
+- [ ] Locale catalogs have identical keys (enforced by type check and a unit test); card labels exist for all 54 cards in every locale.
+- [ ] Touch, keyboard, screen-reader labels, contrast, and reduced-motion behavior are verified.
+- [ ] Unit tests cover i18n key parity, locale detection, card label coverage, deck composition, uniqueness, shuffle permutation, draw bounds, session reset, and mode isolation.
+- [ ] A smoke test verifies the production build under the GitHub Pages subpath **and** from `file://`.
+
+## 10. Suggested delivery sequence
+1. Scaffold Vite/React/TypeScript, GitHub Pages workflow, responsive single-screen shell, and the i18n provider with en/zh-CN/nb catalogs.
+2. Implement mode registry and isolated Classic deck with unit tests.
+3. Build the accessible rotary-inspired card-count selector and setup screen.
+4. Build card viewer, navigation, restart, and completion states.
+5. Apply the child-friendly Victorian Gothic steampunk art direction.
+6. Test small screens, accessibility, shuffle integrity, and production deployment.
+
+## 11. Deferred decisions
+- Additional languages and whether to persist the language choice (localStorage).
+- Exact play rules beyond drawing and revealing cards.
+- Whether cards are dealt face down, flipped, or shown immediately.
+- Artwork style and sourcing for face cards and Jokers.
+- Whether a session should survive refresh (the app itself is already fully offline-capable via `file://`).
+- Names, deck sizes, mechanics, and themes of future modes.
+
+**Guiding principle:** Make Classic delightful and complete, while ensuring every future mode is an independently defined experience that cannot contaminate another mode's deck, theme, or rules.

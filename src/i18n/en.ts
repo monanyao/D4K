@@ -1,0 +1,28 @@
+export const en = {
+  'app.title': 'Deck for Kids',
+  'app.tagline': 'Pick a number and draw cards!',
+  'lang.label': 'Language',
+  'lang.changed': 'Language: {name}',
+  'mode.label': 'Game mode',
+  'mode.classic': 'Classic',
+  'dial.label': 'Number of cards',
+  'dial.one': '{n} card',
+  'dial.other': '{n} cards',
+  'dial.inc': 'More cards',
+  'dial.dec': 'Fewer cards',
+  'dial.hint': 'Turn the dial or use + and −',
+  'action.start': 'Start',
+  'action.next': 'Next',
+  'action.prev': 'Previous',
+  'action.home': 'Home',
+  'action.restart': 'Restart',
+  'action.playAgain': 'Play again',
+  'action.cancel': 'Cancel',
+  'confirm.restart': 'Shuffle and draw again?',
+  'play.card': 'Card',
+  'play.announce': 'Card {i} of {n}: {label}',
+  'end.title': 'Well done!',
+  'end.body': 'You saw all {n} cards.',
+} as const;
+
+export type Catalog = Record<keyof typeof en, string>;

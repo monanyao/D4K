@@ -1,0 +1,102 @@
+# Deck for Kids (D4K) — Implementation Plan
+
+**Status (2026-12-17):** Phases 0–5 implemented; automated tests (22 unit/component) and browser smoke tests (file:// and `/D4K/` subpath; 3 locales × 6 viewports; 54-card run) pass locally. Remaining: manual device/screen-reader checks, native-speaker review of zh-CN/nb, and confirming the live Pages deployment.
+
+Implementation notes: "lint" = `scripts/lint-boundaries.mjs` (core↔modes isolation) + `tsc --noEmit` (no ESLint yet). The portable bundle is produced by `scripts/postbuild.mjs` (inlines JS/CSS into one classic-script `dist/index.html`) and guarded by `scripts/check-dist.mjs`.
+
+Based on [intend.md](intend.md) (intent) and [specs.md](specs.md) (requirements). Section references like "specs §5" point to specs.md.
+
+Legend: `[ ]` todo. Each phase ends with a **Done when** gate; do not start the next phase until it passes.
+
+## Phase 0 — Scaffold and CI
+- [x] `npm create vite` (React + TS), enable `strict`, add ESLint, Prettier, Vitest, Testing Library, jsdom.
+- [x] **Portable build config (specs §2.1):** Vite `base: './'`; Rollup `format: 'iife'`, `inlineDynamicImports: true`, `build.modulePreload: false`; add `vite-plugin-singlefile` so `dist/index.html` is self-contained; post-build step strips `type="module"`/`crossorigin`.
+- [x] No runtime CDN references, `fetch`, dynamic `import()`, workers, or service worker.
+- [x] Verify the empty shell opens by double-clicking `dist/index.html` before building anything else.
+- [x] Folder skeleton per specs §3 (`app`, `components`, `core`, `i18n`, `modes/classic`, `styles`, `public/icons`).
+- [x] Lint rule forbidding `core/` → `modes/` imports and `modes/*` → other modes.
+- [x] `.github/workflows/deploy.yml`: lint → typecheck → test → build → smoke tests (subpath + `file://`) → deploy to Pages (on push to `main`); upload `D4K-portable.zip` artifact.
+- [x] Base layout CSS: `html, body {height:100%; overflow:hidden}`, `100dvh` with `100vh` fallback, safe-area padding.
+
+**Done when:** `npm run lint && npm test && npm run build` passes, CI deploys an empty shell under `/D4K/`, and the same `dist/index.html` opens from `file://` without errors.
+
+## Phase 1 — i18n foundation (en, zh-CN, nb)
+- [x] Catalogs are plain TS modules compiled into the bundle (never fetched at runtime, for `file://`).
+- [x] `i18n/en.ts` as the typed source catalog; `zh-CN.ts` and `nb.ts` typed against it (specs §7.2–7.3).
+- [x] `detectLocale()`, `I18nProvider`, `useT()`, `Intl`-based number/plural formatters.
+- [x] On locale change: set `<html lang>` and `document.title`, polite announcement.
+- [x] System-only font stacks with CJK fallbacks; `:lang(zh)` line-height rules.
+- [x] Tests: key parity, `detectLocale` cases.
+
+**Done when:** a throwaway page switches all three languages and tests pass.
+
+## Phase 2 — Core and Classic mode (logic only)
+- [x] `core/types.ts`, `core/shuffle.ts` (Fisher–Yates, `crypto.getRandomValues`, rejection sampling, non-mutating).
+- [x] `core/session.ts`: `createSession(modeId, count)` with validation (unknown mode, bounds, unique ids).
+- [x] `modes/registry.ts` with Classic only.
+- [x] `modes/classic/deck.ts` (54 cards, ids per specs §6.1), `theme.ts` tokens, `i18n.ts` with `cardLabel` for en/zh-CN/nb (specs §7.4).
+- [x] Tests: deck composition/uniqueness, shuffle permutation + bias sanity, draw 1…54, reject 0/55/non-integers, mode isolation, 54 unique labels × 3 locales.
+
+**Done when:** all unit tests in specs §11.1 pass.
+
+## Phase 3 — Home screen and rotary dial
+- [x] App state machine (`home | play | end`), in-memory only; theme tokens applied from the mode.
+- [x] `Dial` component: pointer/touch relative-angle drag, keyboard (±1, ±10, Home/End), −/+ buttons, `aria-valuetext`, live-region announcements, `touch-action:none` on the dial only.
+- [x] `LanguageSwitcher` (English / 中文 / Norsk), mode selector from registry, big **Start** button.
+- [x] Reduced-motion handling for the dial.
+- [x] Component tests: every value 1–54 reachable via keyboard and buttons.
+
+**Done when:** Home works in all languages at 320×568 with no scrolling; Start creates a session.
+
+## Phase 4 — Play and End screens
+- [x] `CardView` (placeholder face first), position `i / N`, Previous/Next (bounds enforced), Home, Restart with in-viewport confirm dialog (focus trap, Esc).
+- [x] End screen: Play again, Home; guarantee no extra card revealed.
+- [x] Scoped `aria-live="polite"` card announcements in the active locale; language switch mid-session keeps the session.
+- [x] Flow tests: Home → Start → all cards → End → Play again / Home; Restart confirm/cancel.
+
+**Done when:** full flow works by touch and keyboard in all three languages.
+
+## Phase 5 — Art and theme
+- [x] Original/licensed SVG card faces: corners, pips, suit glyphs, face-card art, two distinct Jokers; `assets/LICENSES.md`.
+- [x] Steampunk theme (brass, gears, parchment, teal/plum, lantern glow) across Home, dial, cards, buttons, End screen; friendly, non-scary.
+- [x] Verify contrast (≥ 4.5:1 text, 3:1 UI) and that suit is distinguishable without colour.
+- [x] Inline card art (React SVG components or one inline sprite); base64-inline any raster; keep total `index.html` size reasonable (target < 1.5 MB, optimize SVGs).
+- [x] No external requests.
+
+**Done when:** all 54 cards render legibly at 320 px width; theme applied only via mode tokens.
+
+## Phase 6 — Responsive, accessibility, i18n verification
+- [ ] Viewport matrix check (specs §8): 320×568, 375×667, 390×844, 568×320, 667×375, 844×390 × 3 locales × 100%/200% text zoom where feasible; assert no document scroll and no off-screen controls (Playwright or jsdom + manual).
+- [ ] Layout adjustments for longer Norwegian text and CJK line height; landscape side-by-side layout.
+- [ ] axe checks per screen/locale; screen-reader pass (labels, live regions, language announcement); reduced-motion pass.
+- [ ] Manual device check: iOS Safari and Android Chrome (dynamic browser chrome, safe areas).
+- [ ] Native-speaker review of Chinese and Norwegian strings and card names.
+
+**Done when:** all checks above pass with no clipped or hidden controls.
+
+## Phase 7 — Production build and release
+- [ ] Build once (`base: './'`); smoke test (a) served under the `/D4K/` subpath (no 404s, language switch, Start reveals a card) and (b) opened via `file://` in headless Chromium with network blocked (zero console errors/requests, full flow, all 54 cards).
+- [ ] Static guard: fail the build if `dist/index.html` has `type="module"`, `crossorigin`, `modulepreload`, or external URLs.
+- [ ] Manual: double-click `dist/index.html` in Chrome, Edge, Firefox, and Safari; also open the portable file on iOS/Android (e.g. via Files/share) where supported.
+- [ ] Publish `D4K-portable.zip` with a short README ("open index.html").
+- [ ] Confirm no runtime network calls and no storage API usage.
+- [ ] Push to `main`; verify the live GitHub Pages URL.
+- [ ] Walk through the acceptance checklist (intend §9, specs §12) and tick each item.
+
+**Done when:** live site passes every acceptance item.
+
+## Risks and mitigations
+| Risk | Mitigation |
+|---|---|
+| Dial drag unusable on touch | Relative-angle drag plus always-visible −/+ and keyboard fallbacks |
+| No-scroll layout breaks with long text or 200% zoom | Adaptive layouts, `clamp()`, landscape rearrangement; test the matrix early (start in Phase 3, not Phase 6) |
+| Dynamic browser chrome on iOS | `100dvh` with fallback; test on real devices |
+| Translation quality | Native-speaker review before release |
+| Asset licensing | Create original SVGs; record provenance in `LICENSES.md` |
+| Mode contamination later | Lint rule + isolation tests from Phase 0/2 |
+| GitHub Pages subpath breaks assets | Relative `base: './'`; smoke test under `/D4K/` in CI |
+| `file://` blocks module scripts / fetch (blank page) | IIFE single-file build, no fetch/dynamic import, static guard + `file://` smoke test in CI |
+| Some mobile browsers restrict opening local HTML files | Document the desktop/tablet workflow; GitHub Pages URL remains the primary mobile path |
+
+## Open decisions (from intend §11 / specs §14)
+Card reveal style (flip vs. instant); face-card and Joker artwork sourcing; persisting the language choice; session persistence (offline is covered by the portable build); additional languages (`zh-TW`, `nn`); future modes. Default for each: keep the MVP behavior in the specs until decided.
