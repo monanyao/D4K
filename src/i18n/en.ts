@@ -60,6 +60,11 @@ export const en = {
   'cards.counter': '{n} / {total}',
   'cards.hint': 'Swipe to see all the cards',
   'zoom.hint': 'Tap the card to put it back in your hand',
+  'auto.label': 'Auto-draw',
+  'toggle.on': 'On',
+  'toggle.off': 'Off',
+  'play.shuffling': 'Shuffling the deck…',
+  'play.dealing': 'Dealing the cards…',
 } as const;
 
 export type Catalog = Record<keyof typeof en, string>;

@@ -50,6 +50,11 @@ async function setReels(page, playersKey, cardsKey) {
   await page.keyboard.press(cardsKey);
 }
 
+/** The deck-shuffle overlay (shown at every game and round start) must appear and then go away by itself. */
+async function waitShuffled(page) {
+  await page.waitForSelector('.shuffle', { state: 'detached', timeout: 15000 });
+}
+
 /** Waits until only `n` players have not drawn yet (the draw flight has landed). Slow machines need more than a fixed sleep. */
 async function waitTodo(page, n) {
   await page.waitForFunction((k) => document.querySelectorAll('.player.todo').length === k, n, { timeout: 30000 });
@@ -98,6 +103,7 @@ async function run(browser, url, label, { network }) {
       if (!(await page.getByRole('button', { name: startText, exact: true }).isVisible())) fail(`${tag}: Start missing`);
       await layoutProblems(page, `${tag} home`);
       await page.getByRole('button', { name: startText, exact: true }).click();
+      await waitShuffled(page);
       await page.waitForSelector('.player');
       if ((await page.locator('.player').count()) !== 2) fail(`${tag}: expected 2 player icons`);
       if ((await page.locator('.hcard').count()) !== 0) fail(`${tag}: cards must not be drawn automatically`);
@@ -174,6 +180,7 @@ async function run(browser, url, label, { network }) {
   if (val !== '27') fail(`${label}: End key gave ${val} (2 players -> 27 cards each)`);
   if ((await page.locator('[role=slider]').nth(0).getAttribute('aria-valuenow')) !== '2') fail(`${label}: Home on players should stop at 2`);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await waitShuffled(page);
   await page.locator('.player').nth(0).click();
   await waitTodo(page, 1);
   await page.locator('.player').nth(1).click();
@@ -195,6 +202,24 @@ async function run(browser, url, label, { network }) {
   }
   if (!toggled) fail(`${label}: 54-card pop toggle failed`);
   await ctx.close();
+  // Auto-draw: shuffle overlay first, then everyone draws without a tap; Next round shuffles again and auto-deals
+  {
+    const ca = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true });
+    const pa = await ca.newPage();
+    await pa.goto(url);
+    await pa.getByRole('switch', { name: /Auto-draw/ }).click();
+    if ((await pa.getByRole('switch', { name: /Auto-draw/ }).getAttribute('aria-checked')) !== 'true') fail(`${label}: Auto-draw switch did not turn on`);
+    await pa.getByRole('button', { name: 'Start', exact: true }).click();
+    await pa.waitForSelector('.shuffle', { timeout: 5000 }).catch(() => fail(`${label}: no shuffle animation at game start`));
+    await waitShuffled(pa);
+    await settleHands(pa, 2);
+    await pa.getByRole('button', { name: 'Next round' }).click();
+    await pa.waitForSelector('.shuffle', { timeout: 5000 }).catch(() => fail(`${label}: no shuffle animation at the next round`));
+    await waitShuffled(pa);
+    await pa.waitForFunction(() => document.querySelectorAll('.player.todo').length === 0, null, { timeout: 30000 });
+    await settleHands(pa, 2);
+    await ca.close();
+  }
   // two players holding 27 cards each (all 54 cards on screen) must fit every viewport
   for (const [w, h] of VIEWPORTS) {
     const c2 = await browser.newContext({ locale: 'en-US', viewport: { width: w, height: h }, hasTouch: true });
@@ -202,6 +227,7 @@ async function run(browser, url, label, { network }) {
     await p2.goto(url);
     await setReels(p2, 'Home', 'End');
     await p2.getByRole('button', { name: 'Start', exact: true }).click();
+    await waitShuffled(p2);
     await p2.locator('.player').nth(0).click();
     await waitTodo(p2, 1);
     await p2.locator('.player').nth(1).click();
@@ -218,6 +244,7 @@ async function run(browser, url, label, { network }) {
     await p3.goto(url);
     await setReels(p3, 'End', 'End');
     await p3.getByRole('button', { name: 'Start', exact: true }).click();
+    await waitShuffled(p3);
     for (let i = 0; i < 4; i++) {
       await p3.locator('.player').nth(i).click();
       await waitTodo(p3, 3 - i);
@@ -241,6 +268,7 @@ async function run(browser, url, label, { network }) {
       await setReels(p4, 'End', 'End');
       await layoutProblems(p4, `${label} pokemon home ${loc} ${w}x${h}`);
       await p4.locator('.btn.start').click();
+      await waitShuffled(p4);
       for (let i = 0; i < 4; i++) {
         await p4.locator('.player').nth(i).click();
         await waitTodo(p4, 3 - i);

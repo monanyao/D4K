@@ -62,4 +62,9 @@ export const zhCN: Catalog = {
   'cards.counter': '{n} / {total}',
   'cards.hint': '左右滑动查看所有卡牌',
   'zoom.hint': '点一下卡牌，把它放回手牌',
+  'auto.label': '自动抽牌',
+  'toggle.on': '开',
+  'toggle.off': '关',
+  'play.shuffling': '正在洗牌…',
+  'play.dealing': '正在发牌…',
 };

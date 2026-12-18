@@ -142,4 +142,14 @@ describe('rounds', () => {
     expect(new Set([...first, ...n.hands.flat().map((c) => c.id)]).size).toBe(20);
     expect(cardsLeftAtRoundStart(n)).toBe(44);
   });
+
+  it('next round reshuffles what is left of the deck (finished rounds stay put)', () => {
+    const s = createSession(getMode, 'classic', 2, 5);
+    const n = nextRound(s, () => 0)!; // deterministic "random": a rotation of the rest
+    expect(n.order.slice(0, 10)).toEqual(s.order.slice(0, 10));
+    const ids = (o: typeof s.order) => o.map((c) => c.id).sort();
+    expect(ids(n.order)).toEqual(ids(s.order));
+    const m = nextRound(s)!;
+    expect(m.order.slice(10)).not.toEqual(s.order.slice(10));
+  });
 });

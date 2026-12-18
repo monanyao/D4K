@@ -122,6 +122,7 @@ Card reveal style (flip vs. instant); face-card and Joker artwork sourcing; pers
 - [x] Winning cards (Poker / Biggest card) or whole winning hand (Biggest hand) pop out automatically; 42 tests.
 
 ## Pokémon mode (added, local only)
+- [x] Pokémon type effectiveness (`types.ts`), Auto-draw switch, real reshuffle in `nextRound` + shuffle overlay; tests + smoke updated.
 - [x] `modes/pokemon/`: 100-card deck (generated data + inlined WebP pictures), theme, i18n, two rules (Biggest card / Biggest hand by base-stat total), registry; `scripts/pokemon/generate.py`.
 - [x] Pokémon card face (type colour-code pills, stats, shining level = round number) and back; themed backdrop/reels/plaque via `html[data-mode]`; mode chip next to Classic.
 - [x] Tests (49) and smoke (4 × 25 cards on all viewports and languages). **Not pushed**: artwork rights — owner to decide.

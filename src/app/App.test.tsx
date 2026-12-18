@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
@@ -222,6 +222,21 @@ describe('App flow', () => {
     expect(screen.queryAllByRole('button', { name: /Card|of/ }).filter((b) => b.classList.contains('hcard'))).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Player 1: Draw' }));
     expect(screen.getByText('39 left')).toBeInTheDocument();
+  });
+
+  it('Auto-draw switch: cards are dealt without tapping the player icons, also in the next round', async () => {
+    const user = userEvent.setup();
+    setup();
+    const sw = screen.getByRole('switch', { name: /Auto-draw/ });
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+    await user.click(sw);
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(document.querySelector('.verdict')).not.toBeNull());
+    expect(screen.getByText('44 left')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next round' }));
+    await waitFor(() => expect(screen.getByText('34 left')).toBeInTheDocument());
+    await waitFor(() => expect(document.querySelector('.verdict')).not.toBeNull());
   });
 
   it('Poker fixes the cards at 5 and locks the reel; other rules give the choice back', async () => {

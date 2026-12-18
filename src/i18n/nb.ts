@@ -62,4 +62,9 @@ export const nb: Catalog = {
   'cards.counter': '{n} / {total}',
   'cards.hint': 'Sveip for å se alle kortene',
   'zoom.hint': 'Trykk på kortet for å legge det tilbake i hånden',
+  'auto.label': 'Auto-trekk',
+  'toggle.on': 'På',
+  'toggle.off': 'Av',
+  'play.shuffling': 'Stokker kortene…',
+  'play.dealing': 'Deler ut kortene…',
 };

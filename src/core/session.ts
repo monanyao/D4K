@@ -44,11 +44,13 @@ const dealRound = (cards: Card[], players: number, perPlayer: number, round: num
 /** Cards still in the deck before the current round's hands are drawn. */
 export const cardsLeftAtRoundStart = (s: Session): number => s.deckSize - s.round * s.players * s.perPlayer;
 
-/** The next round deals new hands from what is left of the same deck; null when too few cards remain. */
-export function nextRound(s: Session): Session | null {
+/** The next round shuffles what is left of the deck and deals new hands from it; null when too few cards remain. */
+export function nextRound(s: Session, randInt?: (max: number) => number): Session | null {
   if (cardsLeftAtRoundStart(s) - s.players * s.perPlayer < s.players * s.perPlayer) return null;
   const round = s.round + 1;
-  return { ...s, round, hands: dealRound(s.order, s.players, s.perPlayer, round) };
+  const used = round * s.players * s.perPlayer; // cards of the finished rounds
+  const order = [...s.order.slice(0, used), ...shuffle(s.order.slice(used), randInt)]; // the cards left are shuffled again
+  return { ...s, round, order, hands: dealRound(order, s.players, s.perPlayer, round) };
 }
 
 /**

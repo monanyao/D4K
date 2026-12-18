@@ -7,6 +7,8 @@ import { Gauge } from '../components/Gauge';
 import { Bolt, Star } from '../components/Decor';
 import { CardStyleContext } from '../components/cardContext';
 import { Gear } from '../components/Gear';
+import { ShuffleAnimation } from '../components/ShuffleAnimation';
+import { ToggleSwitch } from '../components/ToggleSwitch';
 import { CardBrowser } from '../components/CardBrowser';
 import { CardZoom } from '../components/CardZoom';
 import { Hand } from '../components/Hand';
@@ -44,6 +46,8 @@ export function App() {
   const [browsing, setBrowsing] = useState(false);
   const [zoom, setZoom] = useState<{ p: number; i: number } | null>(null); // Pokémon: a popped card shown enlarged
   const [announce, setAnnounce] = useState('');
+  const [autoDraw, setAutoDraw] = useState(false); // players do not tap their icons: the cards are dealt automatically
+  const [shuffling, setShuffling] = useState(false); // the deck is shuffled (animation) before the cards are dealt
   const deckRef = useRef<HTMLDivElement>(null);
   const badges = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -60,6 +64,7 @@ export function App() {
     root.dataset.mode = mode.id;
   }, [mode]);
 
+  const doneShuffling = useCallback(() => setShuffling(false), []);
   const resetPlay = () => {
     setDrawn([]);
     setLanded(0);
@@ -73,6 +78,8 @@ export function App() {
     resetPlay();
     setSession(s);
     setDrawn(Array(s.players).fill(false));
+    setShuffling(canAnimate()); // the deck is shuffled before the first deal
+    if (canAnimate()) setAnnounce(t('play.shuffling'));
   };
   const home = () => {
     setSession(null);
@@ -139,11 +146,12 @@ export function App() {
     setFlight(null);
     setFocus([]);
     setZoom(null);
-    setAnnounce(t('round.started', { n: fmt(s.round + 1) }));
+    setShuffling(canAnimate()); // shuffle the rest of the deck, then deal again
+    setAnnounce(t(canAnimate() ? 'play.shuffling' : 'round.started', { n: fmt(s.round + 1) }));
   };
 
   const onPlayer = (p: number) => {
-    if (!session || flight) return;
+    if (!session || flight || shuffling) return;
     if (!drawn[p]) {
       const deck = deckRef.current?.getBoundingClientRect();
       const icon = badges.current[p]?.getBoundingClientRect();
@@ -153,6 +161,14 @@ export function App() {
       setAnnounce(t('play.waiting'));
     }
   };
+
+  // Auto-draw: once the deck is shuffled the players draw one after another without being tapped.
+  useEffect(() => {
+    if (!autoDraw || !session || shuffling || flight) return;
+    const p = drawn.findIndex((d) => !d);
+    if (p >= 0 && drawn.length === session.players) onPlayer(p);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoDraw, session, shuffling, flight, drawn]);
 
   const toggle = (p: number, i: number) => {
     if (modeId === 'pokemon' && (focus[p] ?? []).includes(i)) {
@@ -225,6 +241,9 @@ export function App() {
           />
         </div>
         <RuleSwitch rules={mode.rules} value={ruleId} onChange={setRuleId} />
+        <div className="autodraw">
+          <ToggleSwitch checked={autoDraw} onChange={setAutoDraw} label={t('auto.label')} onText={t('toggle.on')} offText={t('toggle.off')} />
+        </div>
         <button type="button" className="btn primary big start" onClick={start}>
           {modeId === 'pokemon' ? (
             <Star className="start-gear" />
@@ -272,7 +291,7 @@ export function App() {
           )}
         </div>
         <div className="hint-row">
-          <p className="hint-line">{allDrawn ? t('hand.hint') : t('play.hintDraw')}</p>
+          <p className="hint-line">{allDrawn ? t('hand.hint') : shuffling ? t('play.shuffling') : autoDraw ? t('play.dealing') : t('play.hintDraw')}</p>
           {canNext && <button type="button" className="btn primary next" onClick={goNext}>{t('round.next')}</button>}
           {allDrawn && !canNext && <p className="hint-line">{t('round.noMore')}</p>}
         </div>
@@ -293,7 +312,7 @@ export function App() {
                       side={p % 2 === 0 ? 'left' : 'right'}
                       winner={result?.winners.includes(p) ?? false}
                       drawn={drawn[p] ? session.perPlayer : null}
-                      busy={flight !== null}
+                      busy={flight !== null || shuffling || autoDraw}
                       onClick={() => onPlayer(p)}
                     />
                     <div className="seat-hand">
@@ -328,6 +347,7 @@ export function App() {
             onDone={() => commitDraw(flight.player)}
           />
         )}
+        {shuffling && <ShuffleAnimation onDone={doneShuffling} />}
         {zoom && session.hands[zoom.p]?.[zoom.i] && (
           <CardZoom
             card={session.hands[zoom.p][zoom.i]}

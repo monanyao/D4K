@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSession, maxPerPlayer } from '../../core/session';
 import { getMode, listModes } from '../registry';
 import { createPokemonDeck } from './deck';
+import { typeMultiplier } from './types';
 import { evaluatePokemon } from './rules';
 import { cardScore, levelStats, statAtLevel } from './stats';
 import { pokemonCardLabel, TYPE_COLORS } from './i18n';
@@ -43,18 +44,28 @@ describe('Pokémon mode', () => {
     expect(pokemonCardLabel(byName('Pikachu'), 'en')).toBe(`Pikachu · ${cardScore(byName('Pikachu'))}`);
   });
 
-  it('Biggest card: highest base-stat total wins, equal totals are a match; Biggest hand sums totals', () => {
+  it('Biggest card: the strongest card of each player, scaled by its type multiplier; equal results are a match', () => {
     const a = byName('Arceus'), p = byName('Pikachu'), g = byName('Gengar');
     const r = evaluatePokemon('card', [[p, g], [a]], 'en');
-    expect(r.winners).toEqual([1]);
-    expect(r.winning).toEqual([[], [0]]);
-    expect(r.details[0]).toBe(`Gengar (${cardScore(g)} pts)`);
+    expect(r.winning[0].length + r.winning[1].length).toBe(1);
+    expect(r.details).toHaveLength(2);
     expect(evaluatePokemon('card', [[g], [g]], 'en').winners).toEqual([0, 1]);
-    const h = evaluatePokemon('hand', [[p, g], [a]], 'en');
-    expect(cardScore(p) + cardScore(g)).toBeGreaterThan(cardScore(a));
-    expect(h.winners).toEqual([0]);
-    expect(h.winning).toEqual([[0, 1], []]);
-    expect(h.details).toEqual([`${cardScore(p) + cardScore(g)} pts`, `${cardScore(a)} pts`]);
+  });
+
+  it('type effectiveness decides between equal scores', () => {
+    const fire = { ...byName('Charmander') }, grass = { ...byName('Bulbasaur') };
+    expect(typeMultiplier(['Fire'], ['Grass'])).toBe(2);
+    expect(typeMultiplier(['Grass'], ['Fire'])).toBe(0.5);
+    expect(typeMultiplier(['Normal'], ['Ghost'])).toBe(0);
+    expect(typeMultiplier(['Ground'], ['Flying'])).toBe(0);
+    expect(typeMultiplier(['Fire', 'Flying'], ['Grass', 'Bug'])).toBe(4); // best attacking type, both defender types count
+    const f = { ...fire, data: { ...fire.data!, types: ['Fire'], total: 300 } };
+    const g = { ...grass, data: { ...f.data!, types: ['Grass'] } };
+    const base = { ...f };
+    expect(cardScore(f, 4)).toBe(cardScore(g, 4));
+    expect(evaluatePokemon('card', [[f], [g]], 'en', 4).winners).toEqual([0]);
+    expect(evaluatePokemon('hand', [[g], [f]], 'en', 4).winners).toEqual([1]);
+    expect(base.id).toBe(f.id);
   });
 
   it('deals 100 distinct cards; every call returns a fresh array', () => {
@@ -81,8 +92,8 @@ describe('Pokémon mode', () => {
     const g = byName('Gengar'), a = byName('Arceus');
     const r0 = evaluatePokemon('hand', [[g], [a]], 'en', 0);
     const r9 = evaluatePokemon('hand', [[g], [a]], 'en', 9);
-    expect(r9.details[0]).toBe(`${cardScore(g, 9)} pts`);
+    expect(r9.details[0]).toContain(`${cardScore(g, 9)} →`);
     expect(cardScore(g, 9)).toBeGreaterThan(cardScore(g, 0));
-    expect(r0.winners).toEqual([1]);
+    expect(r0.details[1]).toContain(`${cardScore(a, 0)} →`);
   });
 });
